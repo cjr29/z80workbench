@@ -5,7 +5,7 @@ package main
 import (
 	"errors"
 
-	"github.com/cjr29/zen80g/src/devices"
+	"github.com/cjr29/z80workbench/src/devices"
 )
 
 func openCPU1() (*devices.CPU1, error) {

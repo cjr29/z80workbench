@@ -3,7 +3,7 @@ package main
 import (
 	"fmt"
 
-	"github.com/cjr29/zen80g/src/devices"
+	"github.com/cjr29/z80workbench/src/devices"
 )
 
 func selectDevices(mode string) (*devices.CPU1, error) {

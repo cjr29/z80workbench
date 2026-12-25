@@ -1,15 +1,15 @@
 # From the simulator to CPU1
 
-All findings and line references below apply to [main at 3e72376](https://github.com/cjr29/zen80g/tree/3e7237625304eea809124fb3a210a2f61d7c6799).
-There was no remote dev branch at review time. [CPU1 wiring](CPU1.md)
-describes the working hardware separately.
+This review records the simulator before the CPU1 backend was added.
+File names and line numbers refer to that earlier implementation.
+Use the [CPU1 wiring guide](CPU1.md) for a new build.
 
 > **Historical baseline.** The [CPU1 backend](CPU1.md#trying-the-go-backend)
 > now replaces the GPIO12 adapter and implements the first roadmap stage.
-> The [current map](README.md#cpu1-interrupt-map) extends the guest inputs.
+> The [current map](README.md#guest-ports-and-interrupts) extends the guest inputs.
 > The tables and diagram below describe the historical revision only.
 
-## Simulator at the reviewed commit
+## The earlier simulator
 
 ```mermaid
 flowchart TB

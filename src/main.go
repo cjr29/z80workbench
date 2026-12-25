@@ -26,8 +26,8 @@ import (
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/tview"
 
-	"github.com/cjr29/zen80g/src/devices"
-	"github.com/cjr29/zen80g/src/uifunctions"
+	"github.com/cjr29/z80workbench/src/devices"
+	"github.com/cjr29/z80workbench/src/uifunctions"
 )
 
 const (
@@ -111,7 +111,7 @@ func run() (result error) {
 	/********************      Set up GUI    ************************/
 	/****************************************************************/
 
-	app := tview.NewApplication().SetTitle("zen80g - Graphical Z80 Emulator")
+	app := tview.NewApplication().SetTitle("Z80Workbench - Z80 Simulator")
 
 	processorMemory := tview.NewTextView().
 		SetTextAlign(tview.AlignLeft).

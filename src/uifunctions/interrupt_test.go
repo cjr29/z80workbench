@@ -5,7 +5,7 @@ import (
 
 	"github.com/rivo/tview"
 
-	"github.com/cjr29/zen80g/src/devices"
+	"github.com/cjr29/z80workbench/src/devices"
 	"github.com/ha1tch/zen80/memory"
 	"github.com/ha1tch/zen80/z80"
 )

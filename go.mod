@@ -1,4 +1,4 @@
-module github.com/cjr29/zen80g
+module github.com/cjr29/z80workbench
 
 go 1.27.3
 

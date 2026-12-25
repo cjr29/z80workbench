@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/cjr29/zen80g/src/devices"
+	"github.com/cjr29/z80workbench/src/devices"
 	"periph.io/x/conn/v3/gpio"
 	"periph.io/x/conn/v3/gpio/gpioreg"
 	"periph.io/x/conn/v3/i2c/i2creg"
@@ -18,8 +18,8 @@ import (
 	- GPIO17: Status LEDs (bank of 8), Z80 port 2, IV 0x04
 	- GPIO27: Switches (bank of 8), Z80 port 3, IV 0x06
 	- GPIO25: Pushbutton, Z80 port 4, IV 0x08
-	- GPIO24: External i2c connector Interrupt A, Z80 port 6, IV 0x0C
-	- GPIO23: External i2c connector Interrupt B, Z80 port 7, IV 0x0E
+	- GPIO24: External i2c connector Interrupt A, Z80 port 7, IV 0x0C
+	- GPIO23: External i2c connector Interrupt B, Z80 port 8, IV 0x0E
 */
 
 func openCPU1() (*devices.CPU1, error) {

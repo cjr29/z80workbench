@@ -2,8 +2,8 @@ package main
 
 import (
 	"bytes"
-	"github.com/cjr29/zen80g/src/devices"
-	"github.com/cjr29/zen80g/src/uifunctions"
+	"github.com/cjr29/z80workbench/src/devices"
+	"github.com/cjr29/z80workbench/src/uifunctions"
 	"os"
 	"sync"
 	"sync/atomic"
