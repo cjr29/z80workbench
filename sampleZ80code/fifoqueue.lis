@@ -1,0 +1,226 @@
+fifoqueue.asm:
+     1                          ; Implements a FIFO circular string queue
+     2                          ;
+     3                          ; Developed using Duck.ai
+     4                          ;
+     5                          
+     6                          SECTION     CODE
+     7                          
+     8                          SECTION     bss_user
+     9                          
+    10  0000  0000              q_base:     DEFS 2
+    11  0002  0000              q_end:      DEFS 2
+    12  0004  0000              q_head:     DEFS 2
+    13  0006  0000              q_tail:     DEFS 2
+    14  0008  0000              q_cap:      DEFS 2
+    15  000a  0000              q_used:     DEFS 2
+    16                          
+    17                          ; Scratch state: makes q_push/q_pop non-reentrant.
+    18  000c  0000              q_ptr:      DEFS 2
+    19  000e  0000              q_len:      DEFS 2
+    20  0010  0000              q_dst:      DEFS 2
+    21  0012  0000              q_dstcap:   DEFS 2
+    22                          
+    23                          
+    24                          SECTION code_user
+    25                          
+    26                          PUBLIC q_init
+    27                          PUBLIC q_push
+    28                          PUBLIC q_pop
+    29                          
+    30                          
+    31                          ; q_init
+    32                          ; In: HL = buffer start, BC = capacity
+    33                          ; Buffer must not cross address FFFFh.
+    34                          q_init:
+    35  0000  78                    ld a,b
+    36  0001  b1                    or c
+    37  0002  281e                  jr z,@bad
+    38                          
+    39  0004  220000                ld (q_base),hl
+    40  0007  220400                ld (q_head),hl
+    41  000a  220600                ld (q_tail),hl
+    42  000d  ed430800              ld (q_cap),bc
+    43                          
+    44  0011  e5                    push hl
+    45  0012  09                    add hl,bc
+    46  0013  380c                  jr c,@bad_pop
+    47  0015  220200                ld (q_end),hl
+    48  0018  e1                    pop hl
+    49                          
+    50  0019  210000                ld hl,0
+    51  001c  220a00                ld (q_used),hl
+    52  001f  b7                    or a                       ; clear carry, success
+    53  0020  c9                    ret
+    54                          
+    55                          @bad_pop:
+    56  0021  e1                    pop hl
+    57                          @bad:
+    58  0022  37                    scf                        ; set carry, failed
+    59  0023  c9                    ret
+    60                          
+    61                          
+    62                          ; q_push
+    63                          ; In: HL = source string pointer
+    64                          q_push:
+    65  0024  220c00                ld (q_ptr),hl
+    66  0027  210000                ld hl,0
+    67  002a  220e00                ld (q_len),hl
+    68                          
+    69                              ; Measure length including the terminating zero.
+    70  002d  2a0c00                ld hl,(q_ptr)
+    71                          @count:
+    72  0030  7e                    ld a,(hl)
+    73  0031  23                    inc hl
+    74  0032  f5                    push af
+    75  0033  2a0e00                ld hl,(q_len)
+    76  0036  23                    inc hl
+    77  0037  220e00                ld (q_len),hl
+    78  003a  f1                    pop af
+    79  003b  b7                    or a
+    80  003c  20f2                  jr nz,@count
+    81                          
+    82                              ; Reject if USED + length exceeds capacity.
+    83  003e  2a0a00                ld hl,(q_used)
+    84  0041  ed5b0e00              ld de,(q_len)
+    85  0045  19                    add hl,de
+    86  0046  382b                  jr c,@fail
+    87  0048  ed4b0800              ld bc,(q_cap)
+    88  004c  b7                    or a
+    89  004d  ed42                  sbc hl,bc
+    90  004f  3804                  jr c,@copy
+    91  0051  2802                  jr z,@copy
+    92  0053  181e                  jr @fail
+    93                          
+    94                          @copy:
+    95  0055  2a0c00                ld hl,(q_ptr)
+    96  0058  ed5b0e00              ld de,(q_len)
+    97                          @loop:
+    98  005c  7e                    ld a,(hl)
+    99  005d  23                    inc hl
+   100  005e  cde900                call q_put
+   101  0061  1b                    dec de
+   102  0062  7a                    ld a,d
+   103  0063  b3                    or e
+   104  0064  20f6                  jr nz,@loop
+   105                          
+   106  0066  2a0a00                ld hl,(q_used)
+   107  0069  ed5b0e00              ld de,(q_len)
+   108  006d  19                    add hl,de
+   109  006e  220a00                ld (q_used),hl
+   110  0071  b7                    or a
+   111  0072  c9                    ret
+   112                          
+   113                          @fail:
+   114  0073  37                    scf
+   115  0074  c9                    ret
+   116                          
+   117                          
+   118                          ; q_pop
+   119                          ; In: HL = destination pointer, BC = destination capacity incl. NULL
+   120                          q_pop:
+   121  0075  221000                ld (q_dst),hl
+   122  0078  ed431200              ld (q_dstcap),bc
+   123                          
+   124  007c  2a0a00                ld hl,(q_used)
+   125  007f  7c                    ld a,h
+   126  0080  b5                    or l
+   127  0081  2864                  jr z,@fail
+   128                          
+   129                              ; Scan from the queue head using a temporary pointer.
+   130  0083  2a0400                ld hl,(q_head)
+   131  0086  220c00                ld (q_ptr),hl
+   132  0089  210000                ld hl,0
+   133  008c  220e00                ld (q_len),hl
+   134                          
+   135                          @scan:
+   136                          
+   137  008f  2a0c00                ld hl,(q_ptr)
+   138  0092  7e                    ld a,(hl)
+   139  0093  f5                    push af
+   140  0094  23                    inc hl
+   141  0095  cdf700                call q_wrap_hl
+   142  0098  220c00                ld (q_ptr),hl
+   143  009b  f1                    pop af
+   144                          
+   145  009c  2a0e00                ld hl,(q_len)
+   146  009f  23                    inc hl
+   147  00a0  220e00                ld (q_len),hl
+   148                          
+   149  00a3  b7                    or a
+   150  00a4  20e9                  jr nz,@scan
+   151                          
+   152                              ; Require destination capacity >= string length.
+   153  00a6  2a0e00                ld hl,(q_len)
+   154  00a9  ed5b1200              ld de,(q_dstcap)
+   155  00ad  b7                    or a
+   156  00ae  ed52                  sbc hl,de
+   157  00b0  3804                  jr c,@copy
+   158  00b2  2802                  jr z,@copy
+   159  00b4  1831                  jr @fail
+   160                          
+   161                          @copy:
+   162  00b6  2a1000                ld hl,(q_dst)
+   163  00b9  221000                ld (q_dst),hl
+   164  00bc  ed5b0e00              ld de,(q_len)
+   165                          
+   166                          @copy_loop:
+   167                              ; Read and advance the actual queue head.
+   168  00c0  2a0400                ld hl,(q_head)
+   169  00c3  7e                    ld a,(hl)
+   170  00c4  23                    inc hl
+   171  00c5  cdf700                call q_wrap_hl
+   172  00c8  220400                ld (q_head),hl
+   173                          
+   174                              ; Write byte to destination.
+   175  00cb  2a1000                ld hl,(q_dst)
+   176  00ce  77                    ld (hl),a
+   177  00cf  23                    inc hl
+   178  00d0  221000                ld (q_dst),hl
+   179                          
+   180  00d3  1b                    dec de
+   181  00d4  7a                    ld a,d
+   182  00d5  b3                    or e
+   183  00d6  20e8                  jr nz,@copy_loop
+   184                          
+   185  00d8  2a0a00                ld hl,(q_used)
+   186  00db  ed5b0e00              ld de,(q_len)
+   187  00df  b7                    or a
+   188  00e0  ed52                  sbc hl,de
+   189  00e2  220a00                ld (q_used),hl
+   190  00e5  b7                    or a
+   191  00e6  c9                    ret
+   192                          
+   193                          @fail:
+   194  00e7  37                    scf
+   195  00e8  c9                    ret
+   196                          
+   197                          
+   198                          ; q_put
+   199                          ; In: A = byte. Writes at tail and advances it with wrap.
+   200                          q_put:
+   201  00e9  e5                    push hl
+   202  00ea  2a0600                ld hl,(q_tail)
+   203  00ed  77                    ld (hl),a
+   204  00ee  23                    inc hl
+   205  00ef  cdf700                call q_wrap_hl
+   206  00f2  220600                ld (q_tail),hl
+   207  00f5  e1                    pop hl
+   208  00f6  c9                    ret
+   209                          
+   210                          
+   211                          ; q_wrap_hl
+   212                          ; In: HL = pointer advanced by one.
+   213                          ; Wraps to q_base when it reaches q_end.
+   214                          q_wrap_hl:
+   215  00f7  d5                    push de
+   216  00f8  ed5b0200              ld de,(q_end)
+   217  00fc  b7                    or a
+   218  00fd  ed52                  sbc hl,de
+   219  00ff  19                    add hl,de
+   220  0100  2003                  jr nz,@done
+   221  0102  2a0000                ld hl,(q_base)
+   222                          @done:
+   223  0105  d1                    pop de
+   224  0106  c9                    ret
+   225                          
