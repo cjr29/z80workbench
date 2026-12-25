@@ -2,9 +2,9 @@
 	"version": "2.0.0",
 	"tasks": [
 		{
-			"label": "Build for Raspberry Pi (64bit)",
+			"label": "Build Z80Workbench for Raspberry Pi (64-bit ARM64)",
 			"type": "shell",
-			"command": "go build -tags raspberrypi -o obj/zen80gPi64bit ./src",
+			"command": "go build -trimpath -tags raspberrypi -o obj/z80workbench-pi-arm64 ./src",
 			"options": {
 				"cwd": "${workspaceFolder}",
 				"env": {
@@ -20,9 +20,9 @@
 			"problemMatcher": []
 		},
 		{
-			"label": "Build for Raspberry Pi Zero W (32bit)",
+			"label": "Build Z80Workbench for Raspberry Pi (32-bit ARMv6)",
 			"type": "shell",
-			"command": "go build -tags raspberrypi -o obj/zen80gPi32bit ./src",
+			"command": "go build -trimpath -tags raspberrypi -o obj/z80workbench-pi-armv6 ./src",
 			"options": {
 				"cwd": "${workspaceFolder}",
 				"env": {
@@ -39,9 +39,9 @@
 			"problemMatcher": []
 		},
 		{
-			"label": "Build for macOS",
+			"label": "Build Z80Workbench for macOS",
 			"type": "shell",
-			"command": "go build -o obj/zen80gMacOS ./src",
+			"command": "go build -trimpath -o obj/z80workbench-macos-arm64 ./src",
 			"options": {
 				"cwd": "${workspaceFolder}",
 				"env": {
@@ -57,11 +57,11 @@
 			"problemMatcher": []
 		},
 		{
-			"label": "Build all targets",
+			"label": "Build all Z80Workbench targets",
 			"dependsOn": [
-				"Build for Raspberry Pi (64bit)",
-				"Build for Raspberry Pi Zero W (32bit)",
-				"Build for macOS"
+				"Build Z80Workbench for Raspberry Pi (64-bit ARM64)",
+				"Build Z80Workbench for Raspberry Pi (32-bit ARMv6)",
+				"Build Z80Workbench for macOS"
 			],
 			"dependsOrder": "sequence",
 			"group": {

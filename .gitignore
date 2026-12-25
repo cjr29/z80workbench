@@ -34,3 +34,8 @@ go.work.sum
 
 # Mac files
 .DS_Store
+
+# Local builds and runtime logs
+/z80workbench
+/z80workbench.exe
+*.log

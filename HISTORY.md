@@ -21,8 +21,8 @@ runs per case on shared Linux amd64 (AMD EPYC 9V74, Go 1.27.3).
 | Counted loop | 1098 | 431 | 430 |
 | 64 terminal A characters | 162 | 40 | 39 |
 
-Build with `go build -o zen80g ./src`. Create a raw file with the following
-hex bytes, then launch `./zen80g -program loop.bin` and enter `!!run`.
+Build with `go build -o z80workbench ./src`. Create a raw file with the following
+hex bytes, then launch `./z80workbench -program loop.bin` and enter `!!run`.
 
 ```sh
 python3 -c 'open("loop.bin","wb").write(bytes.fromhex("3e7ed301d301d301 16400100000b78b1c20d0015c20a00 3e7dd301d301d30176"))'
@@ -36,10 +36,16 @@ mock nor these host timings predict real Pi or I²C performance.
 
 ## Release notes
 
+### Z80Workbench 3.0.8
+
+The module, terminal title, logs and build targets now use Z80Workbench.
+The three packaged executables are in `obj/`. Guest programs, interrupt
+vectors and CPU1 wiring are unchanged. See [upgrading](README.md#building-and-upgrading).
+
 ### Z80Workbench 3.0.7
 
 This repository starts with a source snapshot of the existing project.
-The earlier name, zen80g, appears in screenshots, tools and release notes.
+The earlier name, zen80g, appears in screenshots and release notes.
 The current monitor handles keypad lines in guest RAM. The host exposes
 one unread key at a time. See the [current device map](README.md#guest-ports-and-interrupts).
 
@@ -47,7 +53,7 @@ one unread key at a time. See the [current device map](README.md#guest-ports-and
 
 #### Migrating a Pi installation
 
-The legacy GPIO12 adapter has been removed. A Pi build now starts with virtual devices. To use the completed CPU1 panel, build with `go build -tags raspberrypi -o zen80g ./src` on Linux ARM or ARM64 and start with `./zen80g -hardware cpu1`. Update launch scripts accordingly. The old separate LED and switch boards are no longer supported.
+The legacy GPIO12 adapter has been removed. A Pi build now starts with virtual devices. To use the completed CPU1 panel, build with `go build -tags raspberrypi -o z80workbench ./src` on Linux ARM or ARM64 and start with `./z80workbench -hardware cpu1`. Update launch scripts accordingly. The old separate LED and switch boards are no longer supported.
 
 Guest ports 0–3 and their interrupt assignments are unchanged. The MCP23017 at 0x21 drives the LEDs and reads the switches. In v3.0.0 the LCD, keypad and button were host-only.
 

@@ -8,7 +8,7 @@ import (
 	"github.com/ha1tch/zen80/memory"
 	"github.com/ha1tch/zen80/z80"
 
-	"github.com/cjr29/zen80g/src/devices"
+	"github.com/cjr29/z80workbench/src/devices"
 )
 
 // Registration order is guest interrupt priority, from timer to external B.

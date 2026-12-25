@@ -1,5 +1,7 @@
 # Z80Workbench
 
+Version [3.0.8](HISTORY.md#z80workbench-308)
+
 I wanted to write Z80 assembly again and see what happened when I flipped
 a real switch. With this project I can start on my Mac, step through a
 program, watch its registers and then run the same Z80 binary on a Raspberry Pi
@@ -7,8 +9,7 @@ with a front panel I built. I call my particular machine **CPU1**.
 
 The program creates an instance of [ha1tch’s zen80](https://github.com/ha1tch/zen80)
 and adds 64 KiB of RAM, a graphical interface that runs in a terminal,
-port-mapped devices and an interrupt controller. The Go module and
-build outputs still use the name `zen80g`. You can run it on macOS,
+port-mapped devices and an interrupt controller. You can run it on macOS,
 Linux or Windows without wiring anything.
 
 [Try a program](#quickstart) · [Find a port](#guest-ports-and-interrupts) · [Build a panel](CPU1.md) · [Read the monitor](sampleZ80code/monitor.asm)
@@ -35,6 +36,24 @@ go run ./src -program sampleZ80code/monitor.o
 For a shorter first program, run `go run ./src` without a file.
 Step through `LD A,5`, `LD B,3`, `ADD A,B` and `HALT`. Look for `08` in A.
 There is no resident monitor. The `.o` above is a flat binary loaded at 0000.
+
+### Building and upgrading
+
+Run `go build -trimpath -o z80workbench ./src` for a local virtual build.
+For Windows use `-o z80workbench.exe`. From VS Code, **Build all Z80Workbench targets**
+cross-compiles these three executables. The Pi builds default to virtual mode.
+
+| Target | Output |
+|---|---|
+| Apple silicon | `obj/z80workbench-macos-arm64` |
+| 64-bit Raspberry Pi Linux | `obj/z80workbench-pi-arm64` |
+| 32-bit Raspberry Pi Linux | `obj/z80workbench-pi-armv6` |
+
+Update launch scripts that used `zen80g` to point to the new file.
+On the Pi, follow the [Mac transfer instructions](CPU1.md#trying-the-go-backend).
+Logs now go to `~/log/z80workbench/z80workbench.log`. Older logs stay in place.
+The module is `github.com/cjr29/z80workbench`. The Z80 core, guest ports,
+interrupt vectors and raw program format are unchanged.
 
 ## From a switch to a Z80 interrupt
 

@@ -33,19 +33,19 @@ func configureLogging() {
 		os.Exit(1)
 	}
 
-	logDir := filepath.Join(homeDir, "log", "zen80g")
+	logDir := filepath.Join(homeDir, "log", "z80workbench")
 	if err = ensureLogDir(logDir); err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to create log dir: %v\n", err)
 		os.Exit(1)
 	}
-	logFile := filepath.Join(logDir, "zen80g.log")
+	logFile := filepath.Join(logDir, "z80workbench.log")
 	logFh, err = newFileHandler(logFile)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to open log file: %v\n", err)
 		os.Exit(1)
 	}
 	logger = slog.New(logFh)
-	logger.Info(fmt.Sprintf("*** zen80g started *** Logging configured for %s.", LogLevel.String()))
+	logger.Info(fmt.Sprintf("*** Z80Workbench started *** Logging configured for %s.", LogLevel.String()))
 }
 
 func ensureLogDir(path string) error {

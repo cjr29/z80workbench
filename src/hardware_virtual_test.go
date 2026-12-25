@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cjr29/zen80g/src/devices"
+	"github.com/cjr29/z80workbench/src/devices"
 )
 
 func TestConfigureDevicesUsesVirtualDevices(t *testing.T) {

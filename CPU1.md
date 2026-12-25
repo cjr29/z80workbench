@@ -159,11 +159,11 @@ Pi Linux, run on the Mac (replace cpu1 with the SSH destination as needed):
 
 ```sh
 git rev-parse HEAD
-GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -tags raspberrypi -o /tmp/zen80g-panel ./src
-go version -m /tmp/zen80g-panel
-shasum -a 256 /tmp/zen80g-panel /tmp/key-lcd.bin sampleZ80code/monitor.o
+GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -tags raspberrypi -o /tmp/z80workbench ./src
+go version -m /tmp/z80workbench
+shasum -a 256 /tmp/z80workbench /tmp/key-lcd.bin sampleZ80code/monitor.o
 ssh cpu1 'mkdir -p ~/panel-test'
-scp /tmp/zen80g-panel /tmp/key-lcd.bin sampleZ80code/monitor.o cpu1:~/panel-test/
+scp /tmp/z80workbench /tmp/key-lcd.bin sampleZ80code/monitor.o cpu1:~/panel-test/
 ```
 
 For 32-bit Pi Linux substitute `GOARCH=arm GOARM=6` for `GOARCH=arm64`.
@@ -171,9 +171,9 @@ On CPU1 compare the checksum before launching. No Go installation is needed.
 
 ```sh
 cd ~/panel-test
-sha256sum zen80g-panel key-lcd.bin monitor.o
-chmod +x ~/panel-test/zen80g-panel
-~/panel-test/zen80g-panel -hardware cpu1 -program ~/panel-test/key-lcd.bin
+sha256sum z80workbench key-lcd.bin monitor.o
+chmod +x ~/panel-test/z80workbench
+~/panel-test/z80workbench -hardware cpu1 -program ~/panel-test/key-lcd.bin
 ```
 
 ### Polling check with key-lcd.bin
@@ -191,7 +191,7 @@ a fresh display with just D on the bottom row. Exit before testing the monitor.
 If the UI looks old, check the running process with `sha256sum /proc/PID/exe`
 using its numeric PID. Launching without `-hardware cpu1` selects virtual mode.
 A setup error stops the program. Check the error and wiring before retrying.
-Service errors are logged to `~/log/zen80g/zen80g.log`.
+Service errors are logged to `~/log/z80workbench/z80workbench.log`.
 
 | Function | Go behaviour |
 |---|---|
@@ -207,7 +207,7 @@ The keypad releases its lines after each scan, including failures.
 See [guest LCD output](README.md#guest-lcd-and-keypad) for OUT 05 and statistics mode. Timing is best effort under Linux.
 ### Monitor interrupt check
 
-On CPU1 run `~/panel-test/zen80g-panel -hardware cpu1 -program ~/panel-test/monitor.o`,
+On CPU1 run `~/panel-test/z80workbench -hardware cpu1 -program ~/panel-test/monitor.o`,
 then enter `!!run`. MAIN checks the two line-ready flags between interrupts. Timer ticks
 are acknowledged silently by IN 00. Submit a line for terminal echo
 (IN 01). A genuine GPIO17 assertion alone reports status LEDs (IN 02).
@@ -265,7 +265,7 @@ and [simulator interface](README.md).
 
 With the tagged build and wiring checked, create a continuous JP 0000 loop
 using `printf '\303\000\000' > clock-loop.bin`. Start
-`~/panel-test/zen80g-panel -hardware cpu1 -program clock-loop.bin` and enter `!!run`.
+`~/panel-test/z80workbench -hardware cpu1 -program clock-loop.bin` and enter `!!run`.
 Check for a nonzero Z80 MHz reading on LCD row 2 and the terminal border
 after one second. Allow for incremental LCD refresh between samples.
 Press Pause and check both settle at 0.00. Toggle a switch while paused,
