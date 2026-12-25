@@ -233,6 +233,8 @@ z88dk-z80asm -b -o=monitor.bin sampleZ80code/monitor.asm
 go run ./src -program monitor.bin
 ```
 
+For a multitasking example, try the [reentrant Z80 FIFO](sampleZ80code/FIFO.md).
+
 See [assembler notes, sample timings and release history](HISTORY.md)
 and [how to register a device](HISTORY.md#example-for-an-8-switch-input).
 The [original design review](REVIEW.md) describes an earlier implementation.
