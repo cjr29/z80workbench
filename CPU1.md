@@ -1,9 +1,17 @@
 # CPU1 on the bench
 
-The box uses a Raspberry Pi Zero 2 W. This revision separates the MCP
-interrupt lines and adds guest inputs. Physical checks for this revision
-are pending. Older binaries that use a separate LED block at 0x20 must
-stay off this bus.
+CPU1 is my Raspberry Pi Zero 2 W build of [Z80Workbench](README.md).
+The Pi runs the Z80 simulation and owns the bus. I build on a Mac and
+transfer the files, then run on the Pi without the Mac. Use a local
+terminal or an SSH session to interact with the program.
+
+I’ve checked LED commands, switch tracking, keypad interrupts, LCD
+scrolling, statistics restoration and the corrected keypad line handling
+on CPU1. The clock loop measured about 15–16 simulated MHz on my box.
+Use the checklist below to verify your wiring and any external devices.
+
+**Power down before rewiring.** Older binaries that use a separate LED
+block at 0x20 must stay off this bus. They can drive the keypad lines.
 
 ## Power and I²C
 
@@ -64,6 +72,19 @@ flowchart LR
 | Keypad | 0x20 | Polled 4 × 4 matrix |
 | LCD | 0x27 | 20 columns × 4 rows on translated side |
 
+### Adding a device
+
+The front connector brings out I²C and two interrupt inputs. Verify the
+connector pin order, supply, common ground, logic levels and pull-ups on
+your own panel before connecting a module. The drawing gives the Pi
+signals, not a mating connector pinout. Keep addresses 0x20, 0x21 and
+0x27 free for the existing devices. Use a compatible active-low signal
+on each populated interrupt input. Never drive a Pi GPIO with 5 V.
+
+IN 07 and IN 08 acknowledge simulated requests and read sampled levels.
+Your driver still needs to read the peripheral and clear its own interrupt
+condition. The current guest ports do not provide arbitrary I²C transactions.
+
 ## Guest map
 
 | Device | IM 2 vector (hex) | Guest port (decimal) | BCM or source | Guest read / acknowledgement |
@@ -74,18 +95,19 @@ flowchart LR
 | Switches × 8 | 0x06 | 3 | GPIO27, MCP INTB | Logical closed bits, clear on successful read |
 | Pushbutton | 0x08 | 4 | GPIO25 | Debounced level |
 | LCD | — | 5 | I²C 0x27 | OUT only, LF scrolls |
-| Hex keypad | 0x0A | 6 | I²C 0x20, polled | ASCII legend, zero if empty, clear when drained |
+| Hex keypad | 0x0A | 6 | I²C 0x20, polled | ASCII legend, zero if empty, acknowledge on read |
 | External INTA | 0x0C | 7 | GPIO24 | Asserted level |
 | External INTB | 0x0E | 8 | GPIO23 | Asserted level |
 
-The payload conventions for ports 4–7 are implementation choices. An
+An
 assertion latches a request. IN 04, 07 or 08 returns the current level
 (1 asserted, 0 released) and clears only that source, even if the pulse
 has already ended. A held input must release before requesting again.
 Only the button gets 30 ms debounce. IN 06 consumes one latched key.
 An unread key is retained on overrun and the new press is discarded with an error.
 No key enters the terminal queue. Writes to ports 3, 4 and 6–8 have no effect.
-Virtual mode registers the same ports with idle physical inputs.
+Virtual mode provides the same ports. Use `!!key D` and `!!setswitches 81`
+for test input. Button and external levels stay idle.
 
 IM 2 priority follows this table. With I=01, provide eight little-endian
 handler addresses at 0100–010F. Multiple events on one line coalesce until
@@ -111,7 +133,7 @@ ground and pull-ups first. The Pi configures these pins as inputs only.
    interrupt. See [Microchip sections 3.6.1 and 3.6.4](https://ww1.microchip.com/downloads/en/DeviceDoc/20001952C.pdf#page=24).
    The earlier standalone mirror test used active-low LEDs and matching
    switch bits. Go follows switch changes without linking the interrupt lines.
-4. Poll every 20 ms. Write 0xF0 and read the upper nibble, then write
+4. Poll the keypad every 20 ms. Write 0xF0 and read the upper nibble, then write
    0x0F and read the lower. Decode E,D,B,7 as indices 0,1,2,3 respectively.
    Index `D#0*C987B654A321` by upper index + 4 × lower index. Require
    40 ms stable, reject ambiguous patterns and require release for a new press.
@@ -129,31 +151,36 @@ Verify the backpack matches the PCF8574 layout used here (P0 RS, P1 RW,
 P2 enable, P3 backlight high, P4–7 data). The code cannot detect swapped
 modules or incorrect voltages.
 
-Build on the Mac from this branch. The packaged v3.0.5 executables
-predate live character output. Use a distinct filename to avoid launching
-a stale copy. Earlier CPU1 bench checks confirmed keypad IRQ delivery,
-LCD scrolling and `!!lcd` statistics restoration. The clock loop measured
-15–16 MHz. Physical testing of this live character revision is pending.
-
-Create [the echo guest](README.md#keypad-echo-check) first. For 64-bit
+Use the monitor and host from the same checkout. Keep test copies in a
+separate directory so you can compare with a previous build. To run both
+checks, create [the polling guest](README.md#keypad-echo-check) on the Mac
+first. Quit the virtual program before proceeding. For 64-bit
 Pi Linux, run on the Mac (replace cpu1 with the SSH destination as needed):
 
 ```sh
 git rev-parse HEAD
 GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -tags raspberrypi -o /tmp/zen80g-panel ./src
 go version -m /tmp/zen80g-panel
-shasum -a 256 /tmp/zen80g-panel
-scp /tmp/zen80g-panel /tmp/key-lcd.bin sampleZ80code/monitor.o cpu1:~/
+shasum -a 256 /tmp/zen80g-panel /tmp/key-lcd.bin sampleZ80code/monitor.o
+ssh cpu1 'mkdir -p ~/panel-test'
+scp /tmp/zen80g-panel /tmp/key-lcd.bin sampleZ80code/monitor.o cpu1:~/panel-test/
 ```
 
 For 32-bit Pi Linux substitute `GOARCH=arm GOARM=6` for `GOARCH=arm64`.
 On CPU1 compare the checksum before launching. No Go installation is needed.
 
 ```sh
-sha256sum ~/zen80g-panel
-chmod +x ~/zen80g-panel
-~/zen80g-panel -hardware cpu1 -program ~/key-lcd.bin
+cd ~/panel-test
+sha256sum zen80g-panel key-lcd.bin monitor.o
+chmod +x ~/panel-test/zen80g-panel
+~/panel-test/zen80g-panel -hardware cpu1 -program ~/panel-test/key-lcd.bin
 ```
+
+### Polling check with key-lcd.bin
+
+This 15-byte guest polls port 6. It translates `#` to LF and writes port 5.
+It has no interrupt handlers and sends no line to the terminal. This check
+isolates the keypad scan and display from the monitor.
 
 Enter `!!run`, press and release 1 through 5 and watch 12345 grow
 on row four without scrolling. Press `#` to move 12345 to row three. Press
@@ -180,14 +207,18 @@ The keypad releases its lines after each scan, including failures.
 See [guest LCD output](README.md#guest-lcd-and-keypad) for OUT 05 and statistics mode. Timing is best effort under Linux.
 ### Monitor interrupt check
 
-On CPU1 run `~/zen80g-panel -hardware cpu1 -program ~/monitor.o`,
-then enter `!!run`. MAIN loops on NOP and JP WAIT between events. Timer ticks
+On CPU1 run `~/panel-test/zen80g-panel -hardware cpu1 -program ~/panel-test/monitor.o`,
+then enter `!!run`. MAIN checks the two line-ready flags between interrupts. Timer ticks
 are acknowledged silently by IN 00. Submit a line for terminal echo
 (IN 01). A genuine GPIO17 assertion alone reports status LEDs (IN 02).
 Flip a switch (IN 03), press the button (IN 04) and tap a keypad key
 (IN 06). The switch and button report in the terminal. The keypad ISR
-echoes each key on row four. Press # to end the line. The guest echoes
-the completed line to the terminal and LCD, leaving row four blank. External
+handles vector 0A and echoes each accepted character on row four.
+Press `1`, `2`, then `#`. The guest ends the typed row, prints `12` once
+to the terminal and echoes it again to the LCD. Expect `12` on rows two
+and three with row four blank. Try `D#` to check that the buffer reset.
+If you get only one copy on the LCD and no terminal line, check which
+guest you loaded. External
 A and B report independently via IN 07 and IN 08 with compatible hardware.
 Use mocks for INTA testing. LED writes do not trigger it. The guest must
 be running to print messages. While paused, requests can coalesce even
@@ -195,7 +226,7 @@ though the panel continues tracking switches.
 
 ### Diagnosing a dark panel
 
-Check for **CPU1 - I2C-1** in the terminal border. **VIRTUAL** means LED
+Check for **Physical: CPU1, Raspberry Pi 2W** in the terminal border. **Virtual: simulated I/O** means LED
 commands affect only memory, even on a tagged Pi build. With execution
 paused, enter `!!panel`. Expect IODIRA=00 and IOCON=04. With all switches down at
 startup, OLATA should read FF, then FE after `!!ledon0`, then FF after
@@ -234,11 +265,10 @@ and [simulator interface](README.md).
 
 With the tagged build and wiring checked, create a continuous JP 0000 loop
 using `printf '\303\000\000' > clock-loop.bin`. Start
-`~/zen80g-panel -hardware cpu1 -program clock-loop.bin` and enter `!!run`.
+`~/panel-test/zen80g-panel -hardware cpu1 -program clock-loop.bin` and enter `!!run`.
 Check for a nonzero Z80 MHz reading on LCD row 2 and the terminal border
 after one second. Allow for incremental LCD refresh between samples.
 Press Pause and check both settle at 0.00. Toggle a switch while paused,
 verify the matching LED, resume and check the rate returns. Exit and verify
 cleanup. Repeat the monitor interrupt check above. HALT between short
 handlers normally reads zero. See [measurement details](README.md#actual-z80-mhz).
-Physical verification of this display change is pending.
