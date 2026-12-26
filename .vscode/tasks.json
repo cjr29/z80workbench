@@ -69,6 +69,58 @@
 				"isDefault": true
 			},
 			"problemMatcher": []
+		},
+		{
+			"label": "TinyGo (experimental): Raspberry Pi (64-bit ARM64)",
+			"type": "shell",
+			"command": "tinygo build -tags raspberrypi -o obj/z80workbench-tinygo-pi-arm64 ./src",
+			"options": {
+				"cwd": "${workspaceFolder}",
+				"env": {
+					"GOOS": "linux",
+					"GOARCH": "arm64"
+				}
+			},
+			"presentation": {
+				"reveal": "always",
+				"panel": "new"
+			},
+			"problemMatcher": []
+		},
+		{
+			"label": "TinyGo (experimental): Raspberry Pi (32-bit ARMv6)",
+			"type": "shell",
+			"command": "tinygo build -tags raspberrypi -o obj/z80workbench-tinygo-pi-armv6 ./src",
+			"options": {
+				"cwd": "${workspaceFolder}",
+				"env": {
+					"GOOS": "linux",
+					"GOARCH": "arm",
+					"GOARM": "6"
+				}
+			},
+			"presentation": {
+				"reveal": "always",
+				"panel": "new"
+			},
+			"problemMatcher": []
+		},
+		{
+			"label": "TinyGo (experimental): macOS",
+			"type": "shell",
+			"command": "tinygo build -o obj/z80workbench-tinygo-macos-arm64 ./src",
+			"options": {
+				"cwd": "${workspaceFolder}",
+				"env": {
+					"GOOS": "darwin",
+					"GOARCH": "arm64"
+				}
+			},
+			"presentation": {
+				"reveal": "always",
+				"panel": "new"
+			},
+			"problemMatcher": []
 		}
 	]
 }

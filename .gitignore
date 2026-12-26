@@ -39,3 +39,5 @@ go.work.sum
 /z80workbench
 /z80workbench.exe
 *.log
+
+/obj/z80workbench-tinygo-*
