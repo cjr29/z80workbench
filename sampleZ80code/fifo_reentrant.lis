@@ -1,0 +1,96 @@
+sampleZ80code/fifo_reentrant.asm:
+     1                          ; Include once. IX -> private six-byte descriptor
+     2                          ; +0,+1 storage base, +2 capacity in words, +3 used, +4 read, +5 write.
+     3                          ; DE = item. AF volatile, carry set on failure. See FIFO.md before use.
+     4                          
+     5                          ; HL -> storage, A = 1..255. Initialize before publishing to other contexts.
+     6                          fq_init:
+     7  0000  b7                    or a
+     8  0001  2814                  jr z,fq_fail
+     9  0003  dd7500                ld (ix+0),l
+    10  0006  dd7401                ld (ix+1),h
+    11  0009  dd7702                ld (ix+2),a
+    12  000c  af                    xor a
+    13  000d  dd7703                ld (ix+3),a
+    14  0010  dd7704                ld (ix+4),a
+    15  0013  dd7705                ld (ix+5),a
+    16  0016  c9                    ret
+    17                          fq_fail:
+    18  0017  37                    scf
+    19  0018  c9                    ret
+    20                          
+    21                          ; Automatic entries for zen80 and CPUs with reliable LD A,I parity.
+    22                          ; An interrupt before DI must preserve AF and return enabled.
+    23                          fq_push:
+    24  0019  ed57                  ld a,i
+    25  001b  f3                    di
+    26  001c  e23500                jp po,fq_push_di
+    27  001f  1801                  jr fq_push_enabled
+    28                          fq_push_task:
+    29  0021  f3                    di
+    30                          fq_push_enabled:
+    31  0022  cd3500                call fq_push_di
+    32  0025  fb                    ei
+    33  0026  c9                    ret
+    34                          
+    35                          fq_pop:
+    36  0027  ed57                  ld a,i
+    37  0029  f3                    di
+    38  002a  e25000                jp po,fq_pop_di
+    39  002d  1801                  jr fq_pop_enabled
+    40                          fq_pop_task:
+    41  002f  f3                    di
+    42                          fq_pop_enabled:
+    43  0030  cd5000                call fq_pop_di
+    44  0033  fb                    ei
+    45  0034  c9                    ret
+    46                          
+    47                          ; Already masked (including IM 2 handlers). No EI on either path.
+    48                          fq_push_di:
+    49  0035  dd7e03                ld a,(ix+3)
+    50  0038  ddbe02                cp (ix+2)
+    51  003b  30da                  jr nc,fq_fail
+    52  003d  e5                    push hl
+    53  003e  dd7e05                ld a,(ix+5)
+    54  0041  cd6900                call fq_slot
+    55  0044  73                    ld (hl),e
+    56  0045  23                    inc hl
+    57  0046  72                    ld (hl),d
+    58  0047  dd7705                ld (ix+5),a
+    59  004a  dd3403                inc (ix+3)
+    60  004d  e1                    pop hl
+    61  004e  b7                    or a
+    62  004f  c9                    ret
+    63                          
+    64                          fq_pop_di:
+    65  0050  dd7e03                ld a,(ix+3)
+    66  0053  b7                    or a
+    67  0054  28c1                  jr z,fq_fail
+    68  0056  e5                    push hl
+    69  0057  dd7e04                ld a,(ix+4)
+    70  005a  cd6900                call fq_slot
+    71  005d  5e                    ld e,(hl)
+    72  005e  23                    inc hl
+    73  005f  56                    ld d,(hl)
+    74  0060  dd7704                ld (ix+4),a
+    75  0063  dd3503                dec (ix+3)
+    76  0066  e1                    pop hl
+    77  0067  b7                    or a
+    78  0068  c9                    ret
+    79                          
+    80                          ; HL = base + 2*index (16-bit), A = next index modulo capacity.
+    81                          fq_slot:
+    82  0069  c5                    push bc
+    83  006a  6f                    ld l,a
+    84  006b  2600                  ld h,0
+    85  006d  29                    add hl,hl
+    86  006e  dd4e00                ld c,(ix+0)
+    87  0071  dd4601                ld b,(ix+1)
+    88  0074  09                    add hl,bc
+    89  0075  c1                    pop bc
+    90  0076  3c                    inc a
+    91  0077  ddbe02                cp (ix+2)
+    92  007a  d8                    ret c
+    93  007b  af                    xor a
+    94  007c  c9                    ret
+    95                          

@@ -1,0 +1,14 @@
+__head                          = $0000 ; const, public, def, , ,
+__size                          = $007D ; const, public, def, , ,
+__tail                          = $007D ; const, public, def, , ,
+fq_fail                         = $0017 ; addr, local, , fifo_reentrant, , sampleZ80code/fifo_reentrant.asm:17
+fq_init                         = $0000 ; addr, local, , fifo_reentrant, , sampleZ80code/fifo_reentrant.asm:6
+fq_pop                          = $0027 ; addr, local, , fifo_reentrant, , sampleZ80code/fifo_reentrant.asm:35
+fq_pop_di                       = $0050 ; addr, local, , fifo_reentrant, , sampleZ80code/fifo_reentrant.asm:64
+fq_pop_enabled                  = $0030 ; addr, local, , fifo_reentrant, , sampleZ80code/fifo_reentrant.asm:42
+fq_pop_task                     = $002F ; addr, local, , fifo_reentrant, , sampleZ80code/fifo_reentrant.asm:40
+fq_push                         = $0019 ; addr, local, , fifo_reentrant, , sampleZ80code/fifo_reentrant.asm:23
+fq_push_di                      = $0035 ; addr, local, , fifo_reentrant, , sampleZ80code/fifo_reentrant.asm:48
+fq_push_enabled                 = $0022 ; addr, local, , fifo_reentrant, , sampleZ80code/fifo_reentrant.asm:30
+fq_push_task                    = $0021 ; addr, local, , fifo_reentrant, , sampleZ80code/fifo_reentrant.asm:28
+fq_slot                         = $0069 ; addr, local, , fifo_reentrant, , sampleZ80code/fifo_reentrant.asm:81

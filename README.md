@@ -55,6 +55,36 @@ Logs now go to `~/log/z80workbench/z80workbench.log`. Older logs stay in place.
 The module is `github.com/cjr29/z80workbench`. The Z80 core, guest ports,
 interrupt vectors and raw program format are unchanged.
 
+### Optional TinyGo builds
+
+In VS Code choose **Tasks: Run Task** and search for `TinyGo (experimental)`.
+Check that `tinygo version` and `go version` work in the integrated terminal.
+The three tasks build Apple Silicon macOS or Raspberry Pi Linux (ARMv6 or
+ARM64) into `obj/z80workbench-tinygo-*`. Both Pi tasks include the
+`raspberrypi` tag. Use `-hardware cpu1` only on the wired panel.
+The default build still uses Go.
+
+TinyGo 0.45.0 with Go 1.27.5 built all three on Apple Silicon. The macOS
+binary ran the virtual FIFO demo. Pi runtime and hardware testing are pending.
+
+Both TinyGo Pi executables are tracked under `obj/`. The macOS TinyGo build
+stays local. On CPU1, stop the running program and run these commands from
+the repository root on the branch containing the binaries. No compiler is
+needed on the Pi.
+
+```sh
+git pull --ff-only
+getconf LONG_BIT
+# For 64-bit Raspberry Pi OS
+./obj/z80workbench-tinygo-pi-arm64 -hardware cpu1 -program sampleZ80code/monitor.o
+# For 32-bit Raspberry Pi OS, use this command instead
+./obj/z80workbench-tinygo-pi-armv6 -hardware cpu1 -program sampleZ80code/monitor.o
+```
+
+Enter `!!run` to start the monitor. The packaged Linux builds use TinyGo
+0.45.0 with Go 1.27.3 and have debug symbols stripped. After rebuilding,
+commit and push both Pi files before pulling the update on CPU1.
+
 ## From a switch to a Z80 interrupt
 
 On CPU1, closing switch 0 grounds GPB0 on the MCP23017. The Pi samples
