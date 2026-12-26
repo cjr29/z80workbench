@@ -40,4 +40,4 @@ go.work.sum
 /z80workbench.exe
 *.log
 
-/obj/z80workbench-tinygo-*
+/obj/z80workbench-tinygo-macos-arm64
