@@ -90,7 +90,7 @@
 		{
 			"label": "TinyGo (experimental): Raspberry Pi (32-bit ARMv6)",
 			"type": "shell",
-			"command": "tinygo build -tags raspberrypi -o obj/z80workbench-tinygo-pi-armv6 ./src",
+			"command": "tinygo build -opt=2 -tags raspberrypi -o obj/z80workbench-tinygo-pi-armv6 ./src",
 			"options": {
 				"cwd": "${workspaceFolder}",
 				"env": {
@@ -108,7 +108,7 @@
 		{
 			"label": "TinyGo (experimental): macOS",
 			"type": "shell",
-			"command": "tinygo build -o obj/z80workbench-tinygo-macos-arm64 ./src",
+			"command": "tinygo build -opt=2 -o obj/z80workbench-tinygo-macos-arm64 ./src",
 			"options": {
 				"cwd": "${workspaceFolder}",
 				"env": {
