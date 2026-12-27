@@ -83,8 +83,9 @@ WAIT:
         LD A, (INPUTFLAG_TERMINAL)
         OR A
         CALL NZ, PROCESS_TERMINAL_LINE
+        ; Check if there is a Ready task in the queue and start it
         ; Turn on the LEDs
-        CALL BLINK_LIGHTS
+        CALL ROTATE_LIGHTS
         EI
         JP WAIT
 ;************** End MAIN SYSTEM MONITOR loop ***************
@@ -95,6 +96,8 @@ WAIT:
 ; Start Interrupt handler code
 IHDLR_TIMER:
         DI
+        ; Stop currently executing task, saving its state
+        ; and adding to back of Ready Queue
         PUSH AF
         IN A,(TIMER_PORT)       ; acknowledge silently
         POP AF
@@ -461,18 +464,30 @@ PRINT_CHAR_LCD:
 ;*** IY = returned address
 ;***********************************************************
 
-;**************** Subroutine: BLINK_LIGHTS ********************
+;**************** Subroutine: ROTATE_LIGHTS ********************
+;*** Maintains current LED status
+;*** Shifts the ON LED one place left with carry on each call
 ;*** Disable interrupts before calling
 ;*** Preserves all registers
 ;*** Randomly sets/clears the 8 LEDs
 ;***********************************************************
-ALLLEDSON       EQU     0xFF
-ALLLEDSOFF      EQU     0x00
-BLINK_LIGHTS:
+ALLLEDSON       EQU     0x00
+ALLLEDSOFF      EQU     0xFF
+LED0ON          EQU     0xFE
+LEDSTATUS:      DB      ALLLEDSOFF
+ROTATE_LIGHTS:
         PUSH AF
         ; Set the state byte before sending to STATUSLEDS_PORT
-        LD A, ALLLEDSOFF
+        ; Shift
+        LD A, (LEDSTATUS)
+        ; Shift one LED left
+        RL A
         OUT (STATUSLEDS_PORT), A
+        NOP
+        NOP
+        NOP
+        NOP
+        NOP
         POP AF
         RET
 
