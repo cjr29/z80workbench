@@ -83,6 +83,8 @@ WAIT:
         LD A, (INPUTFLAG_TERMINAL)
         OR A
         CALL NZ, PROCESS_TERMINAL_LINE
+        ; Turn on the LEDs
+        CALL BLINK_LIGHTS
         EI
         JP WAIT
 ;************** End MAIN SYSTEM MONITOR loop ***************
@@ -458,6 +460,21 @@ PRINT_CHAR_LCD:
 ;*** Pops address off input queue
 ;*** IY = returned address
 ;***********************************************************
+
+;**************** Subroutine: BLINK_LIGHTS ********************
+;*** Disable interrupts before calling
+;*** Preserves all registers
+;*** Randomly sets/clears the 8 LEDs
+;***********************************************************
+ALLLEDSON       EQU     0xFF
+ALLLEDSOFF      EQU     0x00
+BLINK_LIGHTS:
+        PUSH AF
+        ; Set the state byte before sending to STATUSLEDS_PORT
+        LD A, ALLLEDSON
+        OUT (STATUSLEDS_PORT), A
+        POP AF
+        RET
 
 ;**************** Messages *********************************
 ;*** Each string terminated by NULL ************************
