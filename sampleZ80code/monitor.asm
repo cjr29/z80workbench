@@ -471,7 +471,7 @@ ALLLEDSOFF      EQU     0x00
 BLINK_LIGHTS:
         PUSH AF
         ; Set the state byte before sending to STATUSLEDS_PORT
-        LD A, ALLLEDSON
+        LD A, ALLLEDSOFF
         OUT (STATUSLEDS_PORT), A
         POP AF
         RET

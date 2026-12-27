@@ -1,4 +1,4 @@
-ALLLEDSON                       = $00FF ; const, local, , monitor, , /Volumes/dev/go_Projects/z80workbench/sampleZ80code/monitor.asm:469
+ALLLEDSOFF                      = $0000 ; const, local, , monitor, , /Volumes/dev/go_Projects/z80workbench/sampleZ80code/monitor.asm:470
 APPEND_KEYPAD_CHAR              = $0382 ; addr, local, , monitor, , /Volumes/dev/go_Projects/z80workbench/sampleZ80code/monitor.asm:320
 BLINK_LIGHTS                    = $0406 ; addr, local, , monitor, , /Volumes/dev/go_Projects/z80workbench/sampleZ80code/monitor.asm:471
 BUTTON_EVENT_MSG                = $0485 ; addr, local, , monitor, , /Volumes/dev/go_Projects/z80workbench/sampleZ80code/monitor.asm:486

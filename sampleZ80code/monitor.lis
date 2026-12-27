@@ -544,7 +544,7 @@
    471                          BLINK_LIGHTS:
    472  0406  f5                        PUSH AF
    473                                  ; Set the state byte before sending to STATUSLEDS_PORT
-   474  0407  3eff                      LD A, ALLLEDSON
+   474  0407  3e00                      LD A, ALLLEDSOFF
    475  0409  d302                      OUT (STATUSLEDS_PORT), A
    476  040b  f1                        POP AF
    477  040c  c9                        RET
