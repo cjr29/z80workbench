@@ -474,7 +474,7 @@ PRINT_CHAR_LCD:
 ALLLEDSON       EQU     0x00
 ALLLEDSOFF      EQU     0xFF
 LED0ON          EQU     0xFE
-LEDSTATE:       DB      LED0ON ; Initially all off
+LEDSTATE:       DB      ALLLEDSOFF ; Initially all off
 ROTATE_LIGHTS:
         PUSH AF
         ; Set the state byte before sending to STATUSLEDS_PORT

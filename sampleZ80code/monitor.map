@@ -1,3 +1,4 @@
+ALLLEDSOFF                      = $00FF ; const, local, , monitor, , /Volumes/dev/go_Projects/z80workbench/sampleZ80code/monitor.asm:475
 APPEND_KEYPAD_CHAR              = $0382 ; addr, local, , monitor, , /Volumes/dev/go_Projects/z80workbench/sampleZ80code/monitor.asm:323
 BUTTON_EVENT_MSG                = $0491 ; addr, local, , monitor, , /Volumes/dev/go_Projects/z80workbench/sampleZ80code/monitor.asm:502
 BUTTON_PORT                     = $0004 ; const, local, , monitor, , /Volumes/dev/go_Projects/z80workbench/sampleZ80code/monitor.asm:19
@@ -37,7 +38,6 @@ KEYPAD_EVENT_MSG                = $04B1 ; addr, local, , monitor, , /Volumes/dev
 KEYPAD_FULL                     = $039B ; addr, local, , monitor, , /Volumes/dev/go_Projects/z80workbench/sampleZ80code/monitor.asm:344
 KEYPAD_INVALID_CMD_MSG          = $04C8 ; addr, local, , monitor, , /Volumes/dev/go_Projects/z80workbench/sampleZ80code/monitor.asm:504
 LCD_PORT                        = $0005 ; const, local, , monitor, , /Volumes/dev/go_Projects/z80workbench/sampleZ80code/monitor.asm:20
-LED0ON                          = $00FE ; const, local, , monitor, , /Volumes/dev/go_Projects/z80workbench/sampleZ80code/monitor.asm:476
 LEDSTATE                        = $0406 ; addr, local, , monitor, , /Volumes/dev/go_Projects/z80workbench/sampleZ80code/monitor.asm:477
 LED_STATUS_CHANGED_MSG          = $0419 ; addr, local, , monitor, , /Volumes/dev/go_Projects/z80workbench/sampleZ80code/monitor.asm:498
 L_PRINT_LINE                    = $03C1 ; addr, local, , monitor, , /Volumes/dev/go_Projects/z80workbench/sampleZ80code/monitor.asm:387

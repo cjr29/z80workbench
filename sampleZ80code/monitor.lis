@@ -547,7 +547,7 @@
    474                          ALLLEDSON       EQU     0x00
    475                          ALLLEDSOFF      EQU     0xFF
    476                          LED0ON          EQU     0xFE
-   477  0406  fe                LEDSTATE:       DB      LED0ON ; Initially all off
+   477  0406  ff                LEDSTATE:       DB      ALLLEDSOFF ; Initially all off
    478                          ROTATE_LIGHTS:
    479  0407  f5                        PUSH AF
    480                                  ; Set the state byte before sending to STATUSLEDS_PORT
