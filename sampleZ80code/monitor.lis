@@ -76,7 +76,7 @@
     44                          ; 0x0100 - 0x01ff reserved for interrupt vector table
     45                          ; Interrupt Vector Table
     46                          ; First 8 words - 2 byte address per vector on even boundary
-    47  0100  8c02              DW IHDLR_TIMER          ; vector 0 - system timer for multitasking
+    47  0100  8902              DW IHDLR_TIMER          ; vector 0 - system timer for multitasking
     48  0102  9402              DW IHDLR_TERMINAL       ; vector 2 - interrupt on keyboard Enter pressed
     49  0104  a802              DW IHDLR_STATUSLEDS     ; vector 4 - independent INTA only
     50  0106  bb02              DW IHDLR_SWITCHES       ; vector 6 - interrupt when any switch changes
@@ -157,22 +157,22 @@
     84  0281  b7                        OR A
     85  0282  c46703                    CALL NZ, PROCESS_TERMINAL_LINE
     86                                  ; Check if there is a Ready task in the queue and start it
-    87                                  ; Turn on the LEDs
-    88  0285  cd0704                    CALL ROTATE_LIGHTS
-    89  0288  fb                        EI
-    90  0289  c37502                    JP WAIT
-    91                          ;************** End MAIN SYSTEM MONITOR loop ***************
-    92                          
-    93                          ;******************* Interrupt Handler *********************
-    94                          ;***** TIMER
-    95                          ;***********************************************************
-    96                          ; Start Interrupt handler code
-    97                          IHDLR_TIMER:
-    98  028c  f3                        DI
-    99                                  ; Stop currently executing task, saving its state
-   100                                  ; and adding to back of Ready Queue
-   101  028d  f5                        PUSH AF
-   102  028e  db00                      IN A,(TIMER_PORT)       ; acknowledge silently
+    87  0285  fb                        EI
+    88  0286  c37502                    JP WAIT
+    89                          ;************** End MAIN SYSTEM MONITOR loop ***************
+    90                          
+    91                          ;******************* Interrupt Handler *********************
+    92                          ;***** TIMER
+    93                          ;***********************************************************
+    94                          ; Start Interrupt handler code
+    95                          IHDLR_TIMER:
+    96  0289  f3                        DI
+    97                                  ; Stop currently executing task, saving its state
+    98                                  ; and adding to back of Ready Queue
+    99  028a  f5                        PUSH AF
+   100                                  ; Turn on the LEDs
+   101  028b  cd0704                    CALL ROTATE_LIGHTS
+   102  028e  db00                      IN A,(TIMER_PORT)       ; acknowledge timer interrupt
    103  0290  f1                        POP AF
    104  0291  fb                        EI
    105  0292  ed4d                      RETI
@@ -205,7 +205,7 @@
    132  02a9  f5                        PUSH AF
    133  02aa  db02                      IN A,(STATUSLEDS_PORT)
    134  02ac  dde5                      PUSH IX
-   135  02ae  dd211904                  LD IX, LED_STATUS_CHANGED_MSG
+   135  02ae  dd211804                  LD IX, LED_STATUS_CHANGED_MSG
    136  02b2  cdbe03                    CALL PRINT_LINE
    137  02b5  dde1                      POP IX
    138  02b7  f1                        POP AF
@@ -222,7 +222,7 @@
    149  02bc  f5                        PUSH AF
    150  02bd  db03                      IN A,(SWITCHES_PORT)
    151  02bf  dde5                      PUSH IX
-   152  02c1  dd217104                  LD IX, SWITCH_EVENT_MSG
+   152  02c1  dd217004                  LD IX, SWITCH_EVENT_MSG
    153  02c5  cdbe03                    CALL PRINT_LINE
    154  02c8  dde1                      POP IX
    155  02ca  f1                        POP AF
@@ -239,7 +239,7 @@
    166  02cf  f5                        PUSH AF
    167  02d0  db04                      IN A,(BUTTON_PORT)
    168  02d2  dde5                      PUSH IX
-   169  02d4  dd219104                  LD IX, BUTTON_EVENT_MSG
+   169  02d4  dd219004                  LD IX, BUTTON_EVENT_MSG
    170  02d8  cdbe03                    CALL PRINT_LINE
    171  02db  dde1                      POP IX
    172  02dd  f1                        POP AF
@@ -288,7 +288,7 @@
    215  030b  f5                        PUSH AF
    216  030c  db07                      IN A,(EXTINTA_PORT)
    217  030e  dde5                      PUSH IX
-   218  0310  dd213304                  LD IX, INTA_RCVD_MSG
+   218  0310  dd213204                  LD IX, INTA_RCVD_MSG
    219  0314  cdbe03                    CALL PRINT_LINE
    220  0317  dde1                      POP IX
    221  0319  f1                        POP AF
@@ -305,7 +305,7 @@
    232  031e  f5                        PUSH AF
    233  031f  db08                      IN A,(EXTINTB_PORT)
    234  0321  dde5                      PUSH IX
-   235  0323  dd215204                  LD IX, INTB_RCVD_MSG
+   235  0323  dd215104                  LD IX, INTB_RCVD_MSG
    236  0327  cdbe03                    CALL PRINT_LINE
    237  032a  dde1                      POP IX
    238  032c  f1                        POP AF
@@ -547,53 +547,53 @@
    474                          ALLLEDSON       EQU     0x00
    475                          ALLLEDSOFF      EQU     0xFF
    476                          LED0ON          EQU     0xFE
-   477  0406  ff                LEDSTATE:       DB      ALLLEDSOFF ; Initially all off
+   477  0406  fe                LEDSTATE:       DB      LED0ON ; Initially all off
    478                          ROTATE_LIGHTS:
    479  0407  f5                        PUSH AF
    480                                  ; Set the state byte before sending to STATUSLEDS_PORT
    481                                  ; Shift
    482  0408  3a0604                    LD A, (LEDSTATE)
-   483                                  ; Shift one LED left
-   484  040b  cb17                      RL A
-   485  040d  d302                      OUT (STATUSLEDS_PORT), A
-   486  040f  320604                    LD (LEDSTATE), A  ; Save current LED state
-   487  0412  00                        NOP
-   488  0413  00                        NOP
-   489  0414  00                        NOP
-   490  0415  00                        NOP
-   491  0416  00                        NOP
-   492  0417  f1                        POP AF
-   493  0418  c9                        RET
+   483                                  ; Rorate one LED left
+   484  040b  07                        RLCA
+   485  040c  d302                      OUT (STATUSLEDS_PORT), A
+   486  040e  320604                    LD (LEDSTATE), A  ; Save current LED state
+   487  0411  00                        NOP
+   488  0412  00                        NOP
+   489  0413  00                        NOP
+   490  0414  00                        NOP
+   491  0415  00                        NOP
+   492  0416  f1                        POP AF
+   493  0417  c9                        RET
    494                          
    495                          ;**************** Messages *********************************
    496                          ;*** Each string terminated by NULL ************************
    497                          ;***********************************************************
-   498  0419  537461747573204c  LED_STATUS_CHANGED_MSG:         DB "Status LEDs have changed.", 0
+   498  0418  537461747573204c  LED_STATUS_CHANGED_MSG:         DB "Status LEDs have changed.", 0
               4544732068617665  
               206368616e676564  
               2e00              
-   499  0433  45787465726e616c  INTA_RCVD_MSG:                  DB "External interrupt A received.", 0
+   499  0432  45787465726e616c  INTA_RCVD_MSG:                  DB "External interrupt A received.", 0
               20696e7465727275  
               7074204120726563  
               65697665642e00    
-   500  0452  45787465726e616c  INTB_RCVD_MSG:                  DB "External interrupt B received.", 0
+   500  0451  45787465726e616c  INTB_RCVD_MSG:                  DB "External interrupt B received.", 0
               20696e7465727275  
               7074204220726563  
               65697665642e00    
-   501  0471  4465746563746564  SWITCH_EVENT_MSG:               DB "Detected a switch state change.", 0
+   501  0470  4465746563746564  SWITCH_EVENT_MSG:               DB "Detected a switch state change.", 0
               2061207377697463  
               6820737461746520  
               6368616e67652e00  
-   502  0491  4465746563746564  BUTTON_EVENT_MSG:               DB "Detected a button state change.", 0
+   502  0490  4465746563746564  BUTTON_EVENT_MSG:               DB "Detected a button state change.", 0
               206120627574746f  
               6e20737461746520  
               6368616e67652e00  
-   503  04b1  5265636569766564  KEYPAD_EVENT_MSG:               DB "Received keypad event.", 0
+   503  04b0  5265636569766564  KEYPAD_EVENT_MSG:               DB "Received keypad event.", 0
               206b657970616420  
               6576656e742e00    
-   504  04c8  496e76616c696420  KEYPAD_INVALID_CMD_MSG:         DB "Invalid command", 0
+   504  04c7  496e76616c696420  KEYPAD_INVALID_CMD_MSG:         DB "Invalid command", 0
               636f6d6d616e6400  
-   505  04d8  54696d6572206576  TIMER_EVENT_MSG:                DB "Timer event.", 0
+   505  04d7  54696d6572206576  TIMER_EVENT_MSG:                DB "Timer event.", 0
               656e742e00        
    506                          
    507                          ; !!!TO BE IMPLEMENTED!!!
@@ -604,9 +604,9 @@
    512                          ;*** addresses from the queue
    513                          ;*** Limited to 10 lines (2-byte addresses)
    514                          ;***********************************************************
-   515  04e5  e804              IQPTR:          DW      INPUT_QUEUE     ; Initialized to point to input queue
-   516  04e7  00                IQCNT:          DB      0               ; Count of items in queue
-   517  04e8  0000000000000000  INPUT_QUEUE:    DEFS    2 * IQSIZE      ; limit to 10 addresses
+   515  04e4  e704              IQPTR:          DW      INPUT_QUEUE     ; Initialized to point to input queue
+   516  04e6  00                IQCNT:          DB      0               ; Count of items in queue
+   517  04e7  0000000000000000  INPUT_QUEUE:    DEFS    2 * IQSIZE      ; limit to 10 addresses
               0000000000000000  
               00000000          
    518                          
@@ -618,7 +618,7 @@
    524                          ;*** Used for queuing input lines from terminal
    525                          ;*** The heap is sized to 10 items max
    526                          ;***********************************************************
-   527  04fc  0000000000000000  STRING_HEAP: DEFS (INBUFFER_TERMINAL_SIZE + 1) * IQSIZE
+   527  04fb  0000000000000000  STRING_HEAP: DEFS (INBUFFER_TERMINAL_SIZE + 1) * IQSIZE
               0000000000000000  
               0000000000000000  
               0000000000000000  

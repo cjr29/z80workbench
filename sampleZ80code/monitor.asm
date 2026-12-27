@@ -84,8 +84,6 @@ WAIT:
         OR A
         CALL NZ, PROCESS_TERMINAL_LINE
         ; Check if there is a Ready task in the queue and start it
-        ; Turn on the LEDs
-        CALL ROTATE_LIGHTS
         EI
         JP WAIT
 ;************** End MAIN SYSTEM MONITOR loop ***************
@@ -99,7 +97,9 @@ IHDLR_TIMER:
         ; Stop currently executing task, saving its state
         ; and adding to back of Ready Queue
         PUSH AF
-        IN A,(TIMER_PORT)       ; acknowledge silently
+        ; Turn on the LEDs
+        CALL ROTATE_LIGHTS
+        IN A,(TIMER_PORT)       ; acknowledge timer interrupt
         POP AF
         EI
         RETI
@@ -474,14 +474,14 @@ PRINT_CHAR_LCD:
 ALLLEDSON       EQU     0x00
 ALLLEDSOFF      EQU     0xFF
 LED0ON          EQU     0xFE
-LEDSTATE:       DB      ALLLEDSOFF ; Initially all off
+LEDSTATE:       DB      LED0ON ; Initially all off
 ROTATE_LIGHTS:
         PUSH AF
         ; Set the state byte before sending to STATUSLEDS_PORT
         ; Shift
         LD A, (LEDSTATE)
-        ; Shift one LED left
-        RL A
+        ; Rorate one LED left
+        RLCA
         OUT (STATUSLEDS_PORT), A
         LD (LEDSTATE), A  ; Save current LED state
         NOP
