@@ -51,7 +51,7 @@ TCB_HL                          EQU 12
 TCB_IX                          EQU 14
 TCB_IY                          EQU 16
 TCB_STACK                       EQU 18
-TCB_STACK_TOP                   EQU 20
+TCB_STACK_TOP                   EQU 18
 
 ; ============================================================
 ; MONITOR ENTRY
@@ -86,6 +86,8 @@ INPUTFLAG_KEYPAD:   DB 0         ; 0: no input, non-zero: input
 INBUFFER_TERMINAL:  DEFS INBUFFER_TERMINAL_SIZE+1      ; 80 chars plus EOS for terminal input
 INBUFFER_KEYPAD:    DEFS INBUFFER_KEYPAD_SIZE+1        ; 20 chars plus EOS for keypad input
 INBUFFER_KEYPAD_CHAR_PTR: DW INBUFFER_KEYPAD    ; Points to next char in buffer
+CURRENT_TASK:       DB 0
+LIGHT_DUE:          DB 0
 
 MAIN:   
         ; Iniitialize monitor
@@ -101,26 +103,33 @@ MAIN:
         LD A, IQSIZE
         CALL fq_init
 
-        ; Initialize task control blocks before enabling interrupts
-        ; Task 0
-        LD IX, TCB_TASK0
-        LD A, 0 ; TID 0
-        LD (IX+TCB_TID),A ; @TID
-        LD SP,TCB_TASK0@STACK_TOP ; load SP with top of stack
-        LD (TCB_TASK0+TCB_SP), SP
-        LD (TCB_TASK0+TCB_PC), TASK0
-        LD (IX+TCB_STATE),T_READY
-        ; Task 1
-        LD IX, TCB_TASK0
-        LD A, 1 ; TID 1
-        LD (IX+TCB_TID),A ; @TID
-        LD SP,TCB_TASK1@STACK_TOP ; load SP with top of stack
-        LD (TCB_TASK1+TCB_SP), SP
-        LD (TCB_TASK1+TCB_PC), TASK1
-        LD (IX+TCB_STATE),T_READY
-        LD SP, SP_MAIN ; restore main SP
+         XOR A
+        LD (CURRENT_TASK),A
+        LD (LIGHT_DUE),A
+        LD (TCB_TASK0+TCB_TID),A
+        LD A,1
+        LD (TCB_TASK1+TCB_TID),A
 
-        EI      ; Enable interrupts
+        ; Construct TASK1's initial interrupt frame.
+        LD SP,TCB_TASK1@STACK_TOP
+        LD HL,TASK1
+        PUSH HL             ; initial PC
+        LD HL,0
+        LD B,10             ; 10 register pairs
+INIT_TASK1_FRAME:
+        PUSH HL
+        DJNZ INIT_TASK1_FRAME
+        LD (TCB_TASK1+TCB_SP),SP
+
+        LD A,T_READY
+        LD (TCB_TASK1+TCB_STATE),A
+        LD A,T_RUNNING
+        LD (TCB_TASK0+TCB_STATE),A
+
+        ; TASK0 starts on its own stack.
+        LD SP,TCB_TASK0@STACK_TOP
+        EI
+        JP TASK0
 
 WAIT:
 TASK0:
@@ -135,6 +144,7 @@ TASK0:
         ; Check if there is a Ready task in the queue and start it
         ; CALL fq_pop_di
         EI
+        HALT
         JP WAIT
 ;************** End MAIN SYSTEM MONITOR loop ***************
 
@@ -147,14 +157,66 @@ TASK0:
 ;***********************************************************
 ; Start Interrupt handler code
 IHDLR_TIMER:
-        DI
-        ; Stop currently executing task, saving its state
-        ; and adding to back of Ready Queue
-        ; CALL fq_push_di
+        ; IM2 has already pushed the interrupted PC.
         PUSH AF
-        ; Turn on the LEDs
-        CALL ROTATE_LIGHTS
-        IN A,(TIMER_PORT)       ; acknowledge timer interrupt
+        PUSH BC
+        PUSH DE
+        PUSH HL
+        PUSH IX
+        PUSH IY
+
+        ; Save alternate register bank too.
+        EX AF,AF'
+        EXX
+        PUSH AF
+        PUSH BC
+        PUSH DE
+        PUSH HL
+        EXX
+        EX AF,AF'
+
+        IN A,(TIMER_PORT)     ; acknowledge timer
+        LD A,(CURRENT_TASK)
+        OR A
+        JR NZ,SWITCH_TO_0
+
+SWITCH_TO_1:
+        LD (TCB_TASK0+TCB_SP),SP
+        LD A,T_READY
+        LD (TCB_TASK0+TCB_STATE),A
+        LD A,T_RUNNING
+        LD (TCB_TASK1+TCB_STATE),A
+        LD A,1
+        LD (CURRENT_TASK),A
+        LD (LIGHT_DUE),A
+        LD SP,(TCB_TASK1+TCB_SP)
+        JR RESTORE_TASK
+
+SWITCH_TO_0:
+        LD (TCB_TASK1+TCB_SP),SP
+        LD A,T_READY
+        LD (TCB_TASK1+TCB_STATE),A
+        LD A,T_RUNNING
+        LD (TCB_TASK0+TCB_STATE),A
+        XOR A
+        LD (CURRENT_TASK),A
+        LD SP,(TCB_TASK0+TCB_SP)
+
+RESTORE_TASK:
+        EX AF,AF'
+        EXX
+        POP HL
+        POP DE
+        POP BC
+        POP AF
+        EXX
+        EX AF,AF'
+
+        POP IY
+        POP IX
+        POP HL
+        POP DE
+        POP BC
         POP AF
         EI
         RETI
@@ -585,7 +647,23 @@ ALLLEDSON       EQU     0x00
 ALLLEDSOFF      EQU     0xFF
 LED0ON          EQU     0xFE
 LEDSTATE:       DB      LED0ON ; Initially all off
+
 TASK1:
+        DI
+        LD A,(LIGHT_DUE)
+        OR A
+        JR Z,TASK1_IDLE
+        XOR A
+        LD (LIGHT_DUE),A
+        EI
+        CALL ROTATE_LIGHTS
+        JR TASK1
+
+TASK1_IDLE:
+        EI
+        HALT
+        JR TASK1
+
 ROTATE_LIGHTS:
         PUSH AF
         ; Set the state byte before sending to STATUSLEDS_PORT
