@@ -1,4 +1,4 @@
-sampleZ80code/fifo_reentrant.asm:
+/Volumes/dev/go_Projects/z80workbench/sampleZ80code/fifo_reentrant.asm:
      1                          ; Include once. IX -> private six-byte descriptor
      2                          ; +0,+1 storage base, +2 capacity in words, +3 used, +4 read, +5 write.
      3                          ; DE = item. AF volatile, carry set on failure. See FIFO.md before use.

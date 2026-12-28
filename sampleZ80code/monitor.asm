@@ -31,9 +31,9 @@ INBUFFER_TERMINAL_SIZE          EQU 80
 INBUFFER_KEYPAD_SIZE            EQU 20
 IQSIZE                          EQU 10  ; input queue size, 10 words
 
-;************************************************************
-;********************** ENTRY *******************************
-;************************************************************
+; ============================================================
+; MONITOR ENTRY
+; ============================================================
         JP MAIN
 ; Skip space to IVT
 DEFS 256-3
@@ -55,9 +55,9 @@ DW IHDLR_EXTINTB        ; vector E - interrupt received on external connector B
 ; Reserve remainder of block for IV table
 DEFS 256-16
 
-;***********************************************************
-;*************** SYSTEM MONITOR ****************************
-;***********************************************************
+;************************************************************
+;******************* MAIN MONITOR LOOP **********************
+;************************************************************
 ; Monitor code starts here
 INPUTFLAG_TERMINAL: DB 0         ; 0: no input, non-zero: input
 INPUTFLAG_KEYPAD:   DB 0         ; 0: no input, non-zero: input
@@ -72,6 +72,11 @@ MAIN:
         LD A, INTERRUPT_VECTOR_TABLE_MSB
         LD I, A ; Set Interrupt Vector to MSB of the Interrupt Vector Table address
         IM 2    ; Set interrupt mode to 2
+        ; Initialize input queue
+        LD IX, IQDESC
+        LD HL, INPUT_QUEUE
+        LD A, IQSIZE
+        CALL fq_init
         EI      ; Enable interrupts
 
 WAIT:
@@ -84,9 +89,14 @@ WAIT:
         OR A
         CALL NZ, PROCESS_TERMINAL_LINE
         ; Check if there is a Ready task in the queue and start it
+        ; CALL fq_pop_di
         EI
         JP WAIT
 ;************** End MAIN SYSTEM MONITOR loop ***************
+
+;************************************************************
+;************************* KERNAL ***************************
+;************************************************************
 
 ;******************* Interrupt Handler *********************
 ;***** TIMER
@@ -96,6 +106,7 @@ IHDLR_TIMER:
         DI
         ; Stop currently executing task, saving its state
         ; and adding to back of Ready Queue
+        ; CALL fq_push_di
         PUSH AF
         ; Turn on the LEDs
         CALL ROTATE_LIGHTS
@@ -174,7 +185,6 @@ IHDLR_BUTTON:
         RETI
 ;***********************************************************
 
-
 ;******************* Interrupt Handler *********************
 ;***** KEYPAD_PORT
 ;***********************************************************
@@ -239,6 +249,59 @@ IHDLR_EXTINTB:
         EI
         RETI
 ;***********************************************************
+
+;************************************************************
+;******************* TASK CONTROL BLOCKS ********************
+;************************************************************
+TCB_TASK0:
+@TID:    DB 0 ; Task ID
+@PC:     DW 0 ; Task program counter
+@SP:     DW 0 ; Task stack pointer
+@STATE:  DB 0 ; Task state
+@AF:     DW 0
+@BC:     DW 0
+@DE:     DW 0
+@HL:     DW 0
+@IX:     DW 0
+@IY:     DW 0
+@STACK:  DEFS 128,0
+@STACK_TOP:
+
+TCB_TASK1:
+@TID:    DB 0 ; Task ID
+@PC:     DW 0 ; Task program counter
+@SP:     DW 0 ; Task stack pointer
+@STATE:  DB 0 ; Task state
+@AF:     DW 0
+@BC:     DW 0
+@DE:     DW 0
+@HL:     DW 0
+@IX:     DW 0
+@IY:     DW 0
+@STACK:  DEFS 128,0
+@STACK_TOP:
+
+;************************************************************
+;******************** TASK CONTROL TABLE ********************
+;************************************************************
+TCT:
+TCT_T0:
+@TID:   DB 0
+@TCB:   DW 0
+TCT_T1:
+@TID:   DB 0
+@TCB:   DW 0
+
+
+
+;===========================================================
+;===========================================================
+;===========================================================
+
+
+;************************************************************
+;******************** SUPPORT ROUTINES **********************
+;************************************************************
 
 ;**************** Subroutine: READ_LINE ********************
 ;*** Reads chars from terminal buffer into INBUFFER
@@ -514,6 +577,7 @@ TIMER_EVENT_MSG:                DB "Timer event.", 0
 ;***********************************************************
 IQPTR:          DW      INPUT_QUEUE     ; Initialized to point to input queue
 IQCNT:          DB      0               ; Count of items in queue
+IQDESC:         DEFS    6
 INPUT_QUEUE:    DEFS    2 * IQSIZE      ; limit to 10 addresses
 
 ; !!!TO BE IMPLEMENTED!!!
@@ -525,3 +589,6 @@ INPUT_QUEUE:    DEFS    2 * IQSIZE      ; limit to 10 addresses
 ;*** The heap is sized to 10 items max
 ;***********************************************************
 STRING_HEAP: DEFS (INBUFFER_TERMINAL_SIZE + 1) * IQSIZE
+
+
+INCLUDE "fifo_reentrant.asm"

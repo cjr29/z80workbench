@@ -1,0 +1,146 @@
+/Users/chris/Development/go_Projects/z80workbench/sampleZ80code/fifo_demo.asm:
+     1                              org 0
+     2  0000  c39500                jp demo
+     3                          ; Stable test entry addresses at 3, 6, 9, 12, 15, 18 and 21.
+     4  0003  c31800                jp fq_init
+     5  0006  c33100                jp fq_push
+     6  0009  c33f00                jp fq_pop
+     7  000c  c34d00                jp fq_push_di
+     8  000f  c36800                jp fq_pop_di
+     9  0012  c33900                jp fq_push_task
+    10  0015  c34700                jp fq_pop_task
+    11                          
+    12                              include "fifo_reentrant.asm"
+/Users/chris/Development/go_Projects/z80workbench/sampleZ80code/fifo_reentrant.asm:
+     1                          ; Include once. IX -> private six-byte descriptor
+     2                          ; +0,+1 storage base, +2 capacity in words, +3 used, +4 read, +5 write.
+     3                          ; DE = item. AF volatile, carry set on failure. See FIFO.md before use.
+     4                          
+     5                          ; HL -> storage, A = 1..255. Initialize before publishing to other contexts.
+     6                          fq_init:
+     7  0018  b7                    or a
+     8  0019  2814                  jr z,fq_fail
+     9  001b  dd7500                ld (ix+0),l
+    10  001e  dd7401                ld (ix+1),h
+    11  0021  dd7702                ld (ix+2),a
+    12  0024  af                    xor a
+    13  0025  dd7703                ld (ix+3),a
+    14  0028  dd7704                ld (ix+4),a
+    15  002b  dd7705                ld (ix+5),a
+    16  002e  c9                    ret
+    17                          fq_fail:
+    18  002f  37                    scf
+    19  0030  c9                    ret
+    20                          
+    21                          ; Automatic entries for zen80 and CPUs with reliable LD A,I parity.
+    22                          ; An interrupt before DI must preserve AF and return enabled.
+    23                          fq_push:
+    24  0031  ed57                  ld a,i
+    25  0033  f3                    di
+    26  0034  e24d00                jp po,fq_push_di
+    27  0037  1801                  jr fq_push_enabled
+    28                          fq_push_task:
+    29  0039  f3                    di
+    30                          fq_push_enabled:
+    31  003a  cd4d00                call fq_push_di
+    32  003d  fb                    ei
+    33  003e  c9                    ret
+    34                          
+    35                          fq_pop:
+    36  003f  ed57                  ld a,i
+    37  0041  f3                    di
+    38  0042  e26800                jp po,fq_pop_di
+    39  0045  1801                  jr fq_pop_enabled
+    40                          fq_pop_task:
+    41  0047  f3                    di
+    42                          fq_pop_enabled:
+    43  0048  cd6800                call fq_pop_di
+    44  004b  fb                    ei
+    45  004c  c9                    ret
+    46                          
+    47                          ; Already masked (including IM 2 handlers). No EI on either path.
+    48                          fq_push_di:
+    49  004d  dd7e03                ld a,(ix+3)
+    50  0050  ddbe02                cp (ix+2)
+    51  0053  30da                  jr nc,fq_fail
+    52  0055  e5                    push hl
+    53  0056  dd7e05                ld a,(ix+5)
+    54  0059  cd8100                call fq_slot
+    55  005c  73                    ld (hl),e
+    56  005d  23                    inc hl
+    57  005e  72                    ld (hl),d
+    58  005f  dd7705                ld (ix+5),a
+    59  0062  dd3403                inc (ix+3)
+    60  0065  e1                    pop hl
+    61  0066  b7                    or a
+    62  0067  c9                    ret
+    63                          
+    64                          fq_pop_di:
+    65  0068  dd7e03                ld a,(ix+3)
+    66  006b  b7                    or a
+    67  006c  28c1                  jr z,fq_fail
+    68  006e  e5                    push hl
+    69  006f  dd7e04                ld a,(ix+4)
+    70  0072  cd8100                call fq_slot
+    71  0075  5e                    ld e,(hl)
+    72  0076  23                    inc hl
+    73  0077  56                    ld d,(hl)
+    74  0078  dd7704                ld (ix+4),a
+    75  007b  dd3503                dec (ix+3)
+    76  007e  e1                    pop hl
+    77  007f  b7                    or a
+    78  0080  c9                    ret
+    79                          
+    80                          ; HL = base + 2*index (16-bit), A = next index modulo capacity.
+    81                          fq_slot:
+    82  0081  c5                    push bc
+    83  0082  6f                    ld l,a
+    84  0083  2600                  ld h,0
+    85  0085  29                    add hl,hl
+    86  0086  dd4e00                ld c,(ix+0)
+    87  0089  dd4601                ld b,(ix+1)
+    88  008c  09                    add hl,bc
+    89  008d  c1                    pop bc
+    90  008e  3c                    inc a
+    91  008f  ddbe02                cp (ix+2)
+    92  0092  d8                    ret c
+    93  0093  af                    xor a
+    94  0094  c9                    ret
+    95                          
+/Users/chris/Development/go_Projects/z80workbench/sampleZ80code/fifo_demo.asm:
+    13                          
+    14                          demo:
+    15  0095  f3                    di
+    16  0096  31ffff                ld sp,0xffff
+    17  0099  dd210080              ld ix,0x8000
+    18  009d  210081                ld hl,0x8100
+    19  00a0  3e02                  ld a,2
+    20  00a2  cd1800                call fq_init
+    21  00a5  3813                  jr c,demo_error
+    22  00a7  11c900                ld de,demo_message
+    23  00aa  cd4d00                call fq_push_di
+    24  00ad  380b                  jr c,demo_error
+    25  00af  110000                ld de,0
+    26  00b2  cd6800                call fq_pop_di
+    27  00b5  3803                  jr c,demo_error
+    28  00b7  eb                    ex de,hl
+    29  00b8  1803                  jr demo_print
+    30                          demo_error:
+    31  00ba  21d200                ld hl,demo_bad
+    32                          demo_print:
+    33  00bd  7e                    ld a,(hl)
+    34  00be  b7                    or a
+    35  00bf  2805                  jr z,demo_done
+    36  00c1  d301                  out (1),a
+    37  00c3  23                    inc hl
+    38  00c4  18f7                  jr demo_print
+    39                          demo_done:
+    40  00c6  76                    halt
+    41  00c7  18fd                  jr demo_done
+    42                          demo_message:
+    43  00c9  4649464f204f4b0a      defb "FIFO OK",10,0
+              00                
+    44                          demo_bad:
+    45  00d2  4649464f20455252      defb "FIFO ERROR",10,0
+              4f520a00          
+    46                          
