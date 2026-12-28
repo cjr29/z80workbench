@@ -51,16 +51,28 @@ func TestMonitorIM2(t *testing.T) {
 		if enabled && cpu.INT && !cpu.IFF1 && cycles == 19 {
 			vectors = append(vectors, v)
 		}
-		if (cpu.PC == 0x275 && cpu.IFF1) && !interruptController.HasPendingInterrupt() && len(vectors) > 0 {
+		if (cpu.Halted && cpu.IFF1) && !interruptController.HasPendingInterrupt() && len(vectors) > 0 {
 			break
 		}
 	}
-	if !bytes.Equal(vectors, []byte{0, 2, 4, 6, 8, 10, 12, 14}) || cpu.PC != 0x275 || cpu.SP != 0xffff || !cpu.IFF1 || interruptController.HasPendingInterrupt() {
+	if !bytes.Equal(vectors, []byte{0, 2, 4, 6, 8, 10, 12, 14}) || !cpu.Halted || cpu.SP != monitorSymbols(t)["TCB_TASK1@STACK_TOP"] || !cpu.IFF1 || interruptController.HasPendingInterrupt() {
 		t.Fatalf("entries=%d first vectors=%x PC=%04x SP=%04x output=%q", len(vectors), vectors[:min(12, len(vectors))], cpu.PC, cpu.SP, output.String())
+	}
+	// Switch back from TASK1 after checking the eight original vectors.
+	timerServiceInstance.source.Request()
+	for i := 0; i < 4000; i++ {
+		cpu.INT = interruptController.HasPendingInterrupt()
+		cpu.Step()
+		if cpu.Halted && cpu.IFF1 && !cpu.INT {
+			break
+		}
+	}
+	if !cpu.Halted || cpu.SP != monitorSymbols(t)["TCB_TASK0@STACK_TOP"] {
+		t.Fatal("TASK0 failed to resume")
 	}
 	checkMonitorLCD(t)
 	want := "Status LEDs have changed.\nDetected a switch state change.\nDetected a button state change.\nExternal interrupt A received.\nExternal interrupt B received.\nHello\n"
-	if output.String() != want || leds.LogicalState() != 1 {
+	if output.String() != want || leds.LogicalState() != 2 {
 		t.Fatal(output.String(), leds.LogicalState())
 	}
 	// A later press must return to WAIT again.
@@ -68,11 +80,11 @@ func TestMonitorIM2(t *testing.T) {
 	for i := 0; i < 2000; i++ {
 		cpu.INT = interruptController.HasPendingInterrupt()
 		cpu.Step()
-		if (cpu.PC == 0x275 && cpu.IFF1) && !cpu.INT {
+		if (cpu.Halted && cpu.IFF1) && !cpu.INT {
 			break
 		}
 	}
-	if !(cpu.PC == 0x275 && cpu.IFF1) || output.String() != want+"Detected a button state change.\n" {
+	if !(cpu.Halted && cpu.IFF1) || output.String() != want+"Detected a button state change.\n" {
 		t.Fatal(output.String())
 	}
 }

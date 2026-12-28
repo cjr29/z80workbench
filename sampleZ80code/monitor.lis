@@ -1,12 +1,12 @@
-/Users/chris/Development/go_Projects/z80workbench/sampleZ80code/monitor.asm:
+monitor.asm:
      1                          ; Z80 System Monitor
      2                          ;
      3                          ; build: z88dk-z80asm -l -b -m -g -o=sampleZ80code/monitor.o sampleZ80code/monitor.asm
      4                          ;
-     5                          
+     5
      6                          org     0x0000
      7                          ; Flat image, assembled as one module.
-     8                          
+     8
      9                          ; Constants
     10                          SP_MAIN                         EQU 0xFFFF
     11                          IHDLR_UNKNOWN:                  EQU 0x00
@@ -32,14 +32,14 @@
     31                          INBUFFER_TERMINAL_SIZE          EQU 80
     32                          INBUFFER_KEYPAD_SIZE            EQU 20
     33                          IQSIZE                          EQU 10  ; input queue size, 10 words
-    34                          
+    34
     35                          TASK_STACK_SIZE                 EQU 128
-    36                          
+    36
     37                          ; Task states
     38                          T_READY                         EQU 0x00
     39                          T_RUNNING                       EQU 0x01
     40                          T_BLOCKED                       EQU 0x02
-    41                          
+    41
     42                          ; TCB Offsets
     43                          TCB_TID                         EQU 0
     44                          TCB_PC                          EQU 1
@@ -52,992 +52,1014 @@
     51                          TCB_IX                          EQU 14
     52                          TCB_IY                          EQU 16
     53                          TCB_STACK                       EQU 18
-    54                          TCB_STACK_TOP                   EQU 18
-    55                          
+    54                          TCB_STACK_TOP                   EQU TCB_STACK + TASK_STACK_SIZE
+    55
     56                          ; ============================================================
     57                          ; MONITOR ENTRY
     58                          ; ============================================================
-    59  0000  c36c02                    JP MAIN
+    59  0000  c36b02                    JP MAIN
     60                          ; Skip space to IVT
     61  0003  0000000000000000  DEFS 256-3
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000        
-    62                          
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000
+    62
     63                          ;************************************************************
     64                          ;************** INTERRUPT VECTOR TABLE **********************
     65                          ;************************************************************
     66                          ; 0x0100 - 0x01ff reserved for interrupt vector table
     67                          ; Interrupt Vector Table
     68                          ; First 8 words - 2 byte address per vector on even boundary
-    69  0100  ca02              DW IHDLR_TIMER          ; vector 0 - system timer for multitasking
-    70  0102  2703              DW IHDLR_TERMINAL       ; vector 2 - interrupt on keyboard Enter pressed
-    71  0104  3b03              DW IHDLR_STATUSLEDS     ; vector 4 - independent INTA only
-    72  0106  4e03              DW IHDLR_SWITCHES       ; vector 6 - interrupt when any switch changes
-    73  0108  6103              DW IHDLR_BUTTON         ; vector 8 - debounced press
-    74  010a  7403              DW IHDLR_KEYPAD         ; vector A - interrupt when hex keypad is pressed
-    75  010c  9d03              DW IHDLR_EXTINTA        ; vector C - interrupt received on external connector A
-    76  010e  b003              DW IHDLR_EXTINTB        ; vector E - interrupt received on external connector B
+    69  0100  fe02              DW IHDLR_TIMER          ; vector 0 - system timer for multitasking
+    70  0102  5b03              DW IHDLR_TERMINAL       ; vector 2 - interrupt on keyboard Enter pressed
+    71  0104  6f03              DW IHDLR_STATUSLEDS     ; vector 4 - independent INTA only
+    72  0106  8203              DW IHDLR_SWITCHES       ; vector 6 - interrupt when any switch changes
+    73  0108  9503              DW IHDLR_BUTTON         ; vector 8 - debounced press
+    74  010a  a803              DW IHDLR_KEYPAD         ; vector A - interrupt when hex keypad is pressed
+    75  010c  0404              DW IHDLR_EXTINTA        ; vector C - interrupt received on external connector A
+    76  010e  1704              DW IHDLR_EXTINTB        ; vector E - interrupt received on external connector B
     77                          ; Reserve remainder of block for IV table
     78  0110  0000000000000000  DEFS 256-16
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-    79                          
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+    79
     80                          ;************************************************************
     81                          ;******************* MAIN MONITOR LOOP **********************
     82                          ;************************************************************
     83                          ; Monitor code starts here
     84  0200  00                INPUTFLAG_TERMINAL: DB 0         ; 0: no input, non-zero: input
-    85  0201  00                INPUTFLAG_KEYPAD:   DB 0         ; 0: no input, non-zero: input
-    86  0202  0000000000000000  INBUFFER_TERMINAL:  DEFS INBUFFER_TERMINAL_SIZE+1      ; 80 chars plus EOS for terminal input
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              00                
-    87  0253  0000000000000000  INBUFFER_KEYPAD:    DEFS INBUFFER_KEYPAD_SIZE+1        ; 20 chars plus EOS for keypad input
-              0000000000000000  
-              0000000000        
-    88  0268  5302              INBUFFER_KEYPAD_CHAR_PTR: DW INBUFFER_KEYPAD    ; Points to next char in buffer
-    89  026a  00                CURRENT_TASK:       DB 0
-    90  026b  00                LIGHT_DUE:          DB 0
-    91                          
+    85
+    86  0201  0000000000000000  INBUFFER_TERMINAL:  DEFS INBUFFER_TERMINAL_SIZE+1      ; 80 chars plus EOS for terminal input
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              00
+    87  0252  0000000000000000  INBUFFER_KEYPAD:    DEFS INBUFFER_KEYPAD_SIZE+1        ; 20 chars plus EOS for keypad input
+              0000000000000000
+              0000000000
+    88  0267  5202              INBUFFER_KEYPAD_CHAR_PTR: DW INBUFFER_KEYPAD    ; Points to next char in buffer
+    89  0269  00                CURRENT_TASK:       DB 0
+    90  026a  00                LIGHT_DUE:          DB 0
+    91
     92                          MAIN:
     93                                  ; Iniitialize monitor
-    94  026c  f3                        DI      ; Disable int during initialization
-    95                          
-    96  026d  31ffff                    LD SP, SP_MAIN
-    97  0270  3e01                      LD A, INTERRUPT_VECTOR_TABLE_MSB
-    98  0272  ed47                      LD I, A ; Set Interrupt Vector to MSB of the Interrupt Vector Table address
-    99  0274  ed5e                      IM 2    ; Set interrupt mode to 2
-   100                                  ; Initialize input queue
-   101  0276  dd21b906                  LD IX, IQDESC
-   102  027a  21bf06                    LD HL, INPUT_QUEUE
-   103  027d  3e0a                      LD A, IQSIZE
-   104  027f  cdfd09                    CALL fq_init
-   105                          
-   106  0282  af                         XOR A
-   107  0283  326a02                    LD (CURRENT_TASK),A
-   108  0286  326b02                    LD (LIGHT_DUE),A
-   109  0289  32c303                    LD (TCB_TASK0+TCB_TID),A
-   110  028c  3e01                      LD A,1
-   111  028e  325504                    LD (TCB_TASK1+TCB_TID),A
-   112                          
-   113                                  ; Construct TASK1's initial interrupt frame.
-   114  0291  31e704                    LD SP,TCB_TASK1@STACK_TOP
-   115  0294  21c405                    LD HL,TASK1
-   116  0297  e5                        PUSH HL             ; initial PC
-   117  0298  210000                    LD HL,0
-   118  029b  060a                      LD B,10             ; 10 register pairs
-   119                          INIT_TASK1_FRAME:
-   120  029d  e5                        PUSH HL
-   121  029e  10fd                      DJNZ INIT_TASK1_FRAME
-   122  02a0  ed735804                  LD (TCB_TASK1+TCB_SP),SP
-   123                          
-   124  02a4  3e00                      LD A,T_READY
-   125  02a6  325a04                    LD (TCB_TASK1+TCB_STATE),A
-   126  02a9  3e01                      LD A,T_RUNNING
-   127  02ab  32c803                    LD (TCB_TASK0+TCB_STATE),A
-   128                          
-   129                                  ; TASK0 starts on its own stack.
-   130  02ae  315504                    LD SP,TCB_TASK0@STACK_TOP
-   131  02b1  fb                        EI
-   132  02b2  c3b502                    JP TASK0
-   133                          
-   134                          WAIT:
-   135                          TASK0:
-   136  02b5  00                        NOP
-   137  02b6  f3                        DI    ; Own both buffers through flag test and reset
-   138  02b7  3a0102                    LD A, (INPUTFLAG_KEYPAD)
-   139  02ba  b7                        OR A
-   140  02bb  c45c05                    CALL NZ, PROCESS_KEYPAD_LINE
-   141  02be  3a0002                    LD A, (INPUTFLAG_TERMINAL)
-   142  02c1  b7                        OR A
-   143  02c2  c42405                    CALL NZ, PROCESS_TERMINAL_LINE
-   144                                  ; Check if there is a Ready task in the queue and start it
-   145                                  ; CALL fq_pop_di
-   146  02c5  fb                        EI
-   147  02c6  76                        HALT
-   148  02c7  c3b502                    JP WAIT
-   149                          ;************** End MAIN SYSTEM MONITOR loop ***************
-   150                          
-   151                          ;************************************************************
-   152                          ;************************* KERNAL ***************************
-   153                          ;************************************************************
-   154                          
-   155                          ;******************* Interrupt Handler *********************
-   156                          ;***** TIMER
-   157                          ;***********************************************************
-   158                          ; Start Interrupt handler code
-   159                          IHDLR_TIMER:
-   160                                  ; IM2 has already pushed the interrupted PC.
-   161  02ca  f5                        PUSH AF
-   162  02cb  c5                        PUSH BC
-   163  02cc  d5                        PUSH DE
-   164  02cd  e5                        PUSH HL
-   165  02ce  dde5                      PUSH IX
-   166  02d0  fde5                      PUSH IY
-   167                          
-   168                                  ; Save alternate register bank too.
-   169  02d2  08                        EX AF,AF'
-   170  02d3  d9                        EXX
-   171  02d4  f5                        PUSH AF
-   172  02d5  c5                        PUSH BC
-   173  02d6  d5                        PUSH DE
-   174  02d7  e5                        PUSH HL
-   175  02d8  d9                        EXX
-   176  02d9  08                        EX AF,AF'
-   177                          
-   178  02da  db00                      IN A,(TIMER_PORT)     ; acknowledge timer
-   179  02dc  3a6a02                    LD A,(CURRENT_TASK)
-   180  02df  b7                        OR A
-   181  02e0  201c                      JR NZ,SWITCH_TO_0
-   182                          
-   183                          SWITCH_TO_1:
-   184  02e2  ed73c603                  LD (TCB_TASK0+TCB_SP),SP
-   185  02e6  3e00                      LD A,T_READY
-   186  02e8  32c803                    LD (TCB_TASK0+TCB_STATE),A
-   187  02eb  3e01                      LD A,T_RUNNING
-   188  02ed  325a04                    LD (TCB_TASK1+TCB_STATE),A
-   189  02f0  3e01                      LD A,1
-   190  02f2  326a02                    LD (CURRENT_TASK),A
-   191  02f5  326b02                    LD (LIGHT_DUE),A
-   192  02f8  ed7b5804                  LD SP,(TCB_TASK1+TCB_SP)
-   193  02fc  1816                      JR RESTORE_TASK
-   194                          
-   195                          SWITCH_TO_0:
-   196  02fe  ed735804                  LD (TCB_TASK1+TCB_SP),SP
-   197  0302  3e00                      LD A,T_READY
-   198  0304  325a04                    LD (TCB_TASK1+TCB_STATE),A
-   199  0307  3e01                      LD A,T_RUNNING
-   200  0309  32c803                    LD (TCB_TASK0+TCB_STATE),A
-   201  030c  af                        XOR A
-   202  030d  326a02                    LD (CURRENT_TASK),A
-   203  0310  ed7bc603                  LD SP,(TCB_TASK0+TCB_SP)
-   204                          
-   205                          RESTORE_TASK:
-   206  0314  08                        EX AF,AF'
-   207  0315  d9                        EXX
-   208  0316  e1                        POP HL
-   209  0317  d1                        POP DE
-   210  0318  c1                        POP BC
-   211  0319  f1                        POP AF
-   212  031a  d9                        EXX
-   213  031b  08                        EX AF,AF'
-   214                          
-   215  031c  fde1                      POP IY
-   216  031e  dde1                      POP IX
-   217  0320  e1                        POP HL
-   218  0321  d1                        POP DE
-   219  0322  c1                        POP BC
-   220  0323  f1                        POP AF
-   221  0324  fb                        EI
-   222  0325  ed4d                      RETI
-   223                          ;***********************************************************
-   224                          
-   225                          ;******************* Interrupt Handler *********************
-   226                          ;***** TERMINAL_PORT
-   227                          ;***********************************************************
-   228                          ; Start Interrupt handler code
-   229                          IHDLR_TERMINAL:
-   230  0327  f3                        DI
-   231  0328  f5                        PUSH AF
-   232  0329  dde5                      PUSH IX
-   233  032b  3a0002                    LD A,(INPUTFLAG_TERMINAL)
-   234  032e  b7                        OR A
-   235  032f  c42405                    CALL NZ,PROCESS_TERMINAL_LINE
-   236  0332  cded04                    CALL READ_LINE_TERMINAL      ; Read the characters from the terminal
-   237  0335  dde1                      POP IX
-   238  0337  f1                        POP AF
-   239  0338  fb                        EI
-   240  0339  ed4d                      RETI
-   241                          ;***********************************************************
-   242                          
-   243                          ;******************* Interrupt Handler *********************
-   244                          ;***** STATUSLEDS_PORT
-   245                          ;***********************************************************
-   246                          ; Start Interrupt handler code
-   247                          IHDLR_STATUSLEDS:
-   248  033b  f3                        DI
-   249  033c  f5                        PUSH AF
-   250  033d  db02                      IN A,(STATUSLEDS_PORT)
-   251  033f  dde5                      PUSH IX
-   252  0341  dd21ea05                  LD IX, LED_STATUS_CHANGED_MSG
-   253  0345  cd7b05                    CALL PRINT_LINE
-   254  0348  dde1                      POP IX
-   255  034a  f1                        POP AF
-   256  034b  fb                        EI
-   257  034c  ed4d                      RETI
-   258                          ;***********************************************************
-   259                          
-   260                          ;******************* Interrupt Handler *********************
-   261                          ;***** SWITCHES_PORT
-   262                          ;***********************************************************
-   263                          ; Start Interrupt handler code
-   264                          IHDLR_SWITCHES:
-   265  034e  f3                        DI
-   266  034f  f5                        PUSH AF
-   267  0350  db03                      IN A,(SWITCHES_PORT)
-   268  0352  dde5                      PUSH IX
-   269  0354  dd214206                  LD IX, SWITCH_EVENT_MSG
-   270  0358  cd7b05                    CALL PRINT_LINE
-   271  035b  dde1                      POP IX
-   272  035d  f1                        POP AF
-   273  035e  fb                        EI
-   274  035f  ed4d                      RETI
-   275                          ;***********************************************************
-   276                          
-   277                          ;******************* Interrupt Handler *********************
-   278                          ;***** BUTTON_PORT
-   279                          ;***********************************************************
-   280                          ; Start Interrupt handler code
-   281                          IHDLR_BUTTON:
-   282  0361  f3                        DI
-   283  0362  f5                        PUSH AF
-   284  0363  db04                      IN A,(BUTTON_PORT)
-   285  0365  dde5                      PUSH IX
-   286  0367  dd216206                  LD IX, BUTTON_EVENT_MSG
-   287  036b  cd7b05                    CALL PRINT_LINE
-   288  036e  dde1                      POP IX
-   289  0370  f1                        POP AF
-   290  0371  fb                        EI
-   291  0372  ed4d                      RETI
-   292                          ;***********************************************************
-   293                          
-   294                          ;******************* Interrupt Handler *********************
-   295                          ;***** KEYPAD_PORT
-   296                          ;***********************************************************
-   297                          ; Start Interrupt handler code
-   298                          IHDLR_KEYPAD:
-   299  0374  f3                        DI
-   300  0375  f5                        PUSH AF
-   301                                  ; A second interrupt can arrive before WAIT takes ownership.
-   302  0376  3a0102                    LD A,(INPUTFLAG_KEYPAD)
-   303  0379  b7                        OR A
-   304  037a  c45c05                    CALL NZ,PROCESS_KEYPAD_LINE
-   305  037d  db06                      IN A,(HEXKEYPAD_PORT)
-   306  037f  b7                        OR A
-   307  0380  2817                      JR Z,IHDLR_KEYPAD_DONE
-   308  0382  fe23                      CP HASH
-   309  0384  280a                      JR Z,KEYPAD_COMPLETE
-   310  0386  cd3f05                    CALL APPEND_KEYPAD_CHAR
-   311  0389  380e                      JR C,IHDLR_KEYPAD_DONE  ; Ignore overflow until #
-   312  038b  cdc005                    CALL PRINT_CHAR_LCD
-   313  038e  1809                      JR IHDLR_KEYPAD_DONE
-   314                          KEYPAD_COMPLETE:
-   315  0390  3e0a                      LD A,NEWLINE
-   316  0392  d305                      OUT (LCD_PORT),A
-   317  0394  3e01                      LD A,1
-   318  0396  320102                    LD (INPUTFLAG_KEYPAD),A
-   319                          IHDLR_KEYPAD_DONE:
-   320  0399  f1                        POP AF
-   321  039a  fb                        EI
-   322  039b  ed4d                      RETI
-   323                          ;***********************************************************
-   324                          
-   325                          ;******************* Interrupt Handler *********************
-   326                          ;***** EXTINTA_PORT
-   327                          ;***********************************************************
-   328                          ; Start Interrupt handler code
-   329                          IHDLR_EXTINTA:
-   330  039d  f3                        DI
-   331  039e  f5                        PUSH AF
-   332  039f  db07                      IN A,(EXTINTA_PORT)
-   333  03a1  dde5                      PUSH IX
-   334  03a3  dd210406                  LD IX, INTA_RCVD_MSG
-   335  03a7  cd7b05                    CALL PRINT_LINE
-   336  03aa  dde1                      POP IX
-   337  03ac  f1                        POP AF
-   338  03ad  fb                        EI
-   339  03ae  ed4d                      RETI
-   340                          ;***********************************************************
-   341                          
-   342                          ;******************* Interrupt Handler *********************
-   343                          ;***** EXTINTB_PORT
-   344                          ;***********************************************************
-   345                          ; Start Interrupt handler code
-   346                          IHDLR_EXTINTB:
-   347  03b0  f3                        DI
-   348  03b1  f5                        PUSH AF
-   349  03b2  db08                      IN A,(EXTINTB_PORT)
-   350  03b4  dde5                      PUSH IX
-   351  03b6  dd212306                  LD IX, INTB_RCVD_MSG
-   352  03ba  cd7b05                    CALL PRINT_LINE
-   353  03bd  dde1                      POP IX
-   354  03bf  f1                        POP AF
-   355  03c0  fb                        EI
-   356  03c1  ed4d                      RETI
-   357                          ;***********************************************************
-   358                          
-   359                          ;************************************************************
-   360                          ;******************* TASK CONTROL BLOCKS ********************
-   361                          ;************************************************************
-   362                          TCB_TASK0:
-   363  03c3  00                @TID:    DB 0 ; Task ID
-   364  03c4  0000              @PC:     DW 0 ; Task program counter
-   365  03c6  0000              @SP:     DW 0 ; Task stack pointer
-   366  03c8  00                @STATE:  DB 0 ; Task state
-   367  03c9  0000              @AF:     DW 0
-   368  03cb  0000              @BC:     DW 0
-   369  03cd  0000              @DE:     DW 0
-   370  03cf  0000              @HL:     DW 0
-   371  03d1  0000              @IX:     DW 0
-   372  03d3  0000              @IY:     DW 0
-   373  03d5  0000000000000000  @STACK:  DEFS 128,0
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-   374                          @STACK_TOP:
-   375                          
-   376                          TCB_TASK1:
-   377  0455  00                @TID:    DB 0 ; Task ID
-   378  0456  0000              @PC:     DW 0 ; Task program counter
-   379  0458  0000              @SP:     DW 0 ; Task stack pointer
-   380  045a  00                @STATE:  DB 0 ; Task state
-   381  045b  0000              @AF:     DW 0
-   382  045d  0000              @BC:     DW 0
-   383  045f  0000              @DE:     DW 0
-   384  0461  0000              @HL:     DW 0
-   385  0463  0000              @IX:     DW 0
-   386  0465  0000              @IY:     DW 0
-   387  0467  0000000000000000  @STACK:  DEFS 128,0
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-   388                          @STACK_TOP:
-   389                          
-   390                          ;************************************************************
-   391                          ;******************** TASK CONTROL TABLE ********************
-   392                          ;************************************************************
-   393                          TCT:
-   394                          TCT_T0:
-   395  04e7  00                @TID:   DB 0
-   396  04e8  0000              @TCB:   DW 0
-   397                          TCT_T1:
-   398  04ea  00                @TID:   DB 0
-   399  04eb  0000              @TCB:   DW 0
-   400                          
-   401                          ;************************************************************
-   402                          ;*********************** TASK SWAPPING **********************
-   403                          ;************************************************************
-   404                          
-   405                          
-   406                          ;===========================================================
-   407                          ;===========================================================
-   408                          ;===========================================================
-   409                          
-   410                          
-   411                          ;************************************************************
-   412                          ;******************** SUPPORT ROUTINES **********************
-   413                          ;************************************************************
-   414                          
-   415                          ;**************** Subroutine: READ_LINE ********************
-   416                          ;*** Reads chars from terminal buffer into INBUFFER
-   417                          ;*** Terminates string with EOS
-   418                          ;*** Max line size is 80 chars
-   419                          ;***********************************************************
-   420                          READ_LINE_TERMINAL:
-   421  04ed  f5                        PUSH AF
-   422  04ee  dde5                      PUSH IX
-   423  04f0  c5                        PUSH BC
-   424  04f1  dd210202                  LD   IX, INBUFFER_TERMINAL
-   425  04f5  0600                      LD   B,0
-   426                          
-   427                          read_char_term:
-   428  04f7  db01                      IN   A,(TERMINAL_PORT)
-   429  04f9  fe0a                      CP   NEWLINE         ; LF?
-   430  04fb  280d                      JR   Z,got_lf        ; Don't store the LF
-   431                          
-   432  04fd  dd7700                    LD   (IX+0),A        ; Store character
-   433  0500  dd23                      INC  IX              ; Advance write pointer
-   434  0502  04                        INC  B               ; Increase character count
-   435                          
-   436  0503  78                        LD   A,B
-   437  0504  fe50                      CP   INBUFFER_TERMINAL_SIZE
-   438  0506  2808                      JR   Z,buffer_full
-   439  0508  18ed                      JR   read_char_term
-   440                          
-   441                          got_lf:
-   442  050a  dd360000                  LD   (IX+0),EOS     ; Terminate string with EOS
-   443  050e  180a                      JR   done_read_line_term
-   444                          
-   445                          buffer_full:
-   446  0510  db01                      IN A,(TERMINAL_PORT)
-   447  0512  fe0a                      CP NEWLINE
-   448  0514  20fa                      JR NZ,buffer_full
-   449  0516  dd360000                  LD (IX+0),EOS
-   450                          
-   451                          done_read_line_term:
-   452  051a  3e01                      LD A, 0x01
-   453  051c  320002                    LD (INPUTFLAG_TERMINAL), A      ; Set flag we have data
-   454  051f  c1                        POP BC
-   455  0520  dde1                      POP IX
-   456  0522  f1                        POP AF
-   457  0523  c9                        RET                  ; INBUFFER contains string terminated by EOS
-   458                          
-   459                          ; !!!TO BE IMPLEMENTED!!!
-   460                          ;**************** Subroutine: PROCESS_TERMINAL_LINE *****************
-   461                          ;*** Retrieves and tests terminal lines *********************
-   462                          ;*** If prefixed by '*', treats as Command
-   463                          ;*** Else, just echos the line to the terminal
-   464                          ;**********************************************************
-   465                          PROCESS_TERMINAL_LINE:
-   466                                  ; Test for monitor command, if so, call monitor handler
-   467                                  ; otherwise no need to do anything
-   468  0524  f5                        PUSH AF
-   469  0525  dde5                      PUSH IX
-   470  0527  c5                        PUSH BC
-   471  0528  dd210202                  LD IX, INBUFFER_TERMINAL
-   472  052c  dd7e00                    LD A, (IX+0) ; Get first character from input buffer
-   473                                  ; Check for command (TBD)
-   474                                  ; Consider implementing a jump table with RST p instructions
-   475                                  ; to vector to a Command service routine
-   476                                  ; Just echo for now !!!!!!!!!!!
-   477                          
-   478                          PROCESS_TERMINAL_LINE_DONE:
-   479  052f  dd210202                  LD IX, INBUFFER_TERMINAL
-   480  0533  cd7b05                    CALL PRINT_LINE             ; print to virtual terminal
-   481  0536  af                        XOR A
-   482  0537  320002                    LD (INPUTFLAG_TERMINAL),A
-   483  053a  c1                        POP BC
-   484  053b  dde1                      POP IX
-   485  053d  f1                        POP AF
-   486  053e  c9                        RET
-   487                          
-   488                          ;**************** Subroutine: APPEND_KEYPAD_CHAR ***************
-   489                          ; A: Input - character to append
-   490                          ; Append character in A to keypad buffer.
-   491                          ; Carry clear = success
-   492                          ; Carry set   = buffer full
-   493                          ; Preserves A, HL and DE.
-   494                          ;***********************************************************
-   495                          APPEND_KEYPAD_CHAR:
-   496  053f  e5                        PUSH HL
-   497  0540  d5                        PUSH DE
-   498                          
-   499  0541  2a6802                    LD HL,(INBUFFER_KEYPAD_CHAR_PTR)
-   500  0544  116702                    LD DE,INBUFFER_KEYPAD+INBUFFER_KEYPAD_SIZE
-   501                          
-   502  0547  e5                        PUSH HL
-   503  0548  b7                        OR A                  ; Clear carry
-   504  0549  ed52                      SBC HL,DE             ; Compare pointer to limit
-   505  054b  e1                        POP HL
-   506  054c  300a                      JR NC,KEYPAD_FULL     ; No room for another char
-   507                          
-   508  054e  77                        LD (HL),A             ; Store character
-   509  054f  23                        INC HL
-   510  0550  226802                    LD (INBUFFER_KEYPAD_CHAR_PTR),HL
-   511  0553  3600                      LD (HL),0             ; Maintain EOS terminator
-   512                          
-   513  0555  b7                        OR A                  ; Carry clear: success
-   514  0556  1801                      JR KEYPAD_DONE
-   515                          
-   516                          KEYPAD_FULL:
-   517  0558  37                        SCF                   ; Carry set: buffer full
-   518                          
-   519                          KEYPAD_DONE:
-   520  0559  d1                        POP DE
-   521  055a  e1                        POP HL
-   522  055b  c9                        RET
-   523                          
-   524                          
-   525                          ; !!!TO BE IMPLEMENTED!!!
-   526                          ;**************** Subroutine: PROCESS_KEYPAD_LINE *****************
-   527                          ;*** Retrieves and tests keypad lines *********************
-   528                          ;*** If prefixed by '*', treats as Command
-   529                          ;*** Else, just echos the line to the terminal
-   530                          ;**********************************************************
-   531                          PROCESS_KEYPAD_LINE:
-   532                                  ; Test for monitor command, if so, call monitor handler
-   533                                  ; otherwise no need to do anything
-   534  055c  f5                        PUSH AF
-   535  055d  e5                        PUSH HL
-   536  055e  dde5                      PUSH IX
-   537  0560  dd215302                  LD IX,INBUFFER_KEYPAD
-   538  0564  cd7b05                    CALL PRINT_LINE             ; print to virtual terminal
-   539  0567  cda205                    CALL PRINT_LINE_LCD         ; print to CPU1 LCD
-   540                                  ; Reset buffer for next input line
-   541  056a  215302                    LD HL,INBUFFER_KEYPAD
-   542  056d  226802                    LD (INBUFFER_KEYPAD_CHAR_PTR),HL
-   543  0570  3600                      LD (HL),0
-   544  0572  af                        XOR A
-   545  0573  320102                    LD (INPUTFLAG_KEYPAD),A
-   546  0576  dde1                      POP IX
-   547  0578  e1                        POP HL
-   548  0579  f1                        POP AF
-   549  057a  c9                        RET
-   550                          
-   551                          ;**************** Subroutine: PRINT_LINE *******************
-   552                          ;*** IX: Input - points to buffer
-   553                          ;*** Processes input string until EOS char
-   554                          ;*** Writes to TERMINAL_OUT and ends line with NL char
-   555                          ;***********************************************************
-   556                          PRINT_LINE:
-   557  057b  f5                        PUSH AF
-   558  057c  dde5                      PUSH IX
-   559                          L_PRINT_LINE:
-   560  057e  dd7e00                    LD A, (IX+0)
-   561  0581  fe00                      CP EOS         ; End of string?
-   562  0583  ca9105                    JP Z, DONE_PRINT_LINE
-   563  0586  fe0a                      CP NEWLINE
-   564  0588  ca9105                    JP Z, DONE_PRINT_LINE
-   565  058b  d301                      OUT (TERMINAL_PORT), A
-   566  058d  dd23                      INC IX
-   567  058f  18ed                      JR L_PRINT_LINE         ; Loop
-   568                          DONE_PRINT_LINE:                ; Finish by writing a NL to terminal
-   569  0591  3e0a                      LD A, NEWLINE
-   570  0593  d301                      OUT (TERMINAL_PORT), A
-   571  0595  dde1                      POP IX
-   572  0597  f1                        POP AF
-   573  0598  c9                        RET
-   574                          
-   575                          ;**************** Subroutine: PRINT_CHAR *******************
-   576                          ;*** A: Input - character to output
-   577                          ;*** Writes to TERMINAL_OUT and ends line with NL char
-   578                          ;***********************************************************
-   579                          PRINT_CHAR:
-   580  0599  f5                        PUSH AF
-   581  059a  d301                      OUT (TERMINAL_PORT), A
-   582                                  ; Finish by writing a NL to terminal
-   583  059c  3e0a                      LD A, NEWLINE
-   584  059e  d301                      OUT (TERMINAL_PORT), A
-   585  05a0  f1                        POP AF
-   586  05a1  c9                        RET
-   587                          
-   588                          ;**************** Subroutine: PRINT_LINE_LCD ***************
-   589                          ;*** IX: Input - points to buffer
-   590                          ;*** Processes input string until EOS char
-   591                          ;*** Writes to LCD_PORT and ends line with NL char
-   592                          ;*** Limit of 20 chars or EOS, whichever comes first
-   593                          ;***********************************************************
-   594                          PRINT_LINE_LCD:
-   595  05a2  f5                        PUSH AF
-   596  05a3  dde5                      PUSH IX
-   597                          L_PRINT_LINE_LCD:
-   598  05a5  dd7e00                    LD A, (IX+0)
-   599  05a8  fe00                      CP EOS         ; End of string?
-   600  05aa  cab805                    JP Z, DONE_PRINT_LINE_LCD
-   601  05ad  fe0a                      CP NEWLINE
-   602  05af  cab805                    JP Z, DONE_PRINT_LINE_LCD
-   603  05b2  d305                      OUT (LCD_PORT), A
-   604  05b4  dd23                      INC IX
-   605  05b6  18ed                      JR L_PRINT_LINE_LCD         ; Loop
-   606                          DONE_PRINT_LINE_LCD:                ; Finish by writing a NL to terminal
-   607  05b8  3e0a                      LD A, NEWLINE
-   608  05ba  d305                      OUT (LCD_PORT), A
-   609  05bc  dde1                      POP IX
-   610  05be  f1                        POP AF
-   611  05bf  c9                        RET
-   612                          
-   613                          ;**************** Subroutine: PRINT_CHAR_LCD ***************
-   614                          ;*** A: Input - character to output
-   615                          ;*** Writes to LCD_PORT
-   616                          ;***********************************************************
-   617                          PRINT_CHAR_LCD:
-   618                                 ; PUSH AF
-   619                                  ;CP HASH
-   620                                  ;JR NZ, LCD_EMIT
-   621                                  ;LD A, NEWLINE
-   622                          ;LCD_EMIT:
-   623  05c0  d305                      OUT (LCD_PORT), A
-   624                                  ;POP AF
-   625  05c2  c9                        RET
-   626                          
-   627                          ; !!!TO BE IMPLEMENTED!!!
-   628                          ;**************** Subroutine: PUSH_INPUT *******************
-   629                          ;*** Pushes address on input queue
-   630                          ;*** IY = Address to be pushed
-   631                          ;***********************************************************
-   632                          
-   633                          ; !!!TO BE IMPLEMENTED!!!
-   634                          ;**************** Subroutine: POP_INPUT ********************
-   635                          ;*** Pops address off input queue
-   636                          ;*** IY = returned address
-   637                          ;***********************************************************
-   638                          
-   639                          ;**************** TASK1: ROTATE_LIGHTS ********************
-   640                          ;*** Maintains current LED status
-   641                          ;*** Shifts the ON LED one place left with carry on each call
-   642                          ;*** Disable interrupts before calling
-   643                          ;*** Preserves all registers
-   644                          ;*** Randomly sets/clears the 8 LEDs
-   645                          ;***********************************************************
-   646                          ALLLEDSON       EQU     0x00
-   647                          ALLLEDSOFF      EQU     0xFF
-   648                          LED0ON          EQU     0xFE
-   649  05c3  fe                LEDSTATE:       DB      LED0ON ; Initially all off
-   650                          
-   651                          TASK1:
-   652  05c4  f3                        DI
-   653  05c5  3a6b02                    LD A,(LIGHT_DUE)
-   654  05c8  b7                        OR A
-   655  05c9  280a                      JR Z,TASK1_IDLE
-   656  05cb  af                        XOR A
-   657  05cc  326b02                    LD (LIGHT_DUE),A
-   658  05cf  fb                        EI
-   659  05d0  cdd905                    CALL ROTATE_LIGHTS
-   660  05d3  18ef                      JR TASK1
-   661                          
-   662                          TASK1_IDLE:
-   663  05d5  fb                        EI
-   664  05d6  76                        HALT
-   665  05d7  18eb                      JR TASK1
-   666                          
-   667                          ROTATE_LIGHTS:
-   668  05d9  f5                        PUSH AF
-   669                                  ; Set the state byte before sending to STATUSLEDS_PORT
-   670                                  ; Shift
-   671  05da  3ac305                    LD A, (LEDSTATE)
-   672                                  ; Rorate one LED left
-   673  05dd  07                        RLCA
-   674  05de  d302                      OUT (STATUSLEDS_PORT), A
-   675  05e0  32c305                    LD (LEDSTATE), A  ; Save current LED state
-   676  05e3  00                        NOP
-   677  05e4  00                        NOP
-   678  05e5  00                        NOP
-   679  05e6  00                        NOP
-   680  05e7  00                        NOP
-   681  05e8  f1                        POP AF
-   682  05e9  c9                        RET
-   683                          
-   684                          ;**************** Messages *********************************
-   685                          ;*** Each string terminated by NULL ************************
-   686                          ;***********************************************************
-   687  05ea  537461747573204c  LED_STATUS_CHANGED_MSG:         DB "Status LEDs have changed.", 0
-              4544732068617665  
-              206368616e676564  
-              2e00              
-   688  0604  45787465726e616c  INTA_RCVD_MSG:                  DB "External interrupt A received.", 0
-              20696e7465727275  
-              7074204120726563  
-              65697665642e00    
-   689  0623  45787465726e616c  INTB_RCVD_MSG:                  DB "External interrupt B received.", 0
-              20696e7465727275  
-              7074204220726563  
-              65697665642e00    
-   690  0642  4465746563746564  SWITCH_EVENT_MSG:               DB "Detected a switch state change.", 0
-              2061207377697463  
-              6820737461746520  
-              6368616e67652e00  
-   691  0662  4465746563746564  BUTTON_EVENT_MSG:               DB "Detected a button state change.", 0
-              206120627574746f  
-              6e20737461746520  
-              6368616e67652e00  
-   692  0682  5265636569766564  KEYPAD_EVENT_MSG:               DB "Received keypad event.", 0
-              206b657970616420  
-              6576656e742e00    
-   693  0699  496e76616c696420  KEYPAD_INVALID_CMD_MSG:         DB "Invalid command", 0
-              636f6d6d616e6400  
-   694  06a9  54696d6572206576  TIMER_EVENT_MSG:                DB "Timer event.", 0
-              656e742e00        
-   695                          
-   696                          ; !!!TO BE IMPLEMENTED!!!
-   697                          ;**************** Input Queue ******************************
-   698                          ;*** Contains 2-byte pointers to the line in the Heap
-   699                          ;*** Queue grows low to high
-   700                          ;*** Subroutines manage pushing and popping
-   701                          ;*** addresses from the queue
-   702                          ;*** Limited to 10 lines (2-byte addresses)
-   703                          ;***********************************************************
-   704  06b6  bf06              IQPTR:          DW      INPUT_QUEUE     ; Initialized to point to input queue
-   705  06b8  00                IQCNT:          DB      0               ; Count of items in queue
-   706  06b9  000000000000      IQDESC:         DEFS    6
-   707  06bf  0000000000000000  INPUT_QUEUE:    DEFS    2 * IQSIZE      ; limit to 10 addresses
-              0000000000000000  
-              00000000          
-   708                          
-   709                          ; !!!TO BE IMPLEMENTED!!!
-   710                          ;**************** String Heap ******************************
-   711                          ;*** All strings are terminated by EOS
-   712                          ;*** Heap grows continuously
-   713                          ;*** Strings are all 80 chars + EOS
-   714                          ;*** Used for queuing input lines from terminal
-   715                          ;*** The heap is sized to 10 items max
-   716                          ;***********************************************************
-   717  06d3  0000000000000000  STRING_HEAP: DEFS (INBUFFER_TERMINAL_SIZE + 1) * IQSIZE
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000000000000000  
-              0000              
-   718                          
-   719                          
-   720                          INCLUDE "fifo_reentrant.asm"
-/Users/chris/Development/go_Projects/z80workbench/sampleZ80code/fifo_reentrant.asm:
+    94  026b  f3                        DI      ; Disable int during initialization
+    95
+    96  026c  31ffff                    LD SP, SP_MAIN
+    97  026f  3e01                      LD A, INTERRUPT_VECTOR_TABLE_MSB
+    98  0271  ed47                      LD I, A ; Set Interrupt Vector to MSB of the Interrupt Vector Table address
+    99  0273  ed5e                      IM 2    ; Set interrupt mode to 2
+   100                                  ; Before EI, every record belongs to the free-address FIFO.
+   101  0275  dd212a07                  LD IX,FREEDESC
+   102  0279  213007                    LD HL,FREE_QUEUE
+   103  027c  3e0a                      LD A,IQSIZE
+   104  027e  cd790a                    CALL fq_init
+   105  0281  114507                    LD DE,STRING_HEAP
+   106  0284  060a                      LD B,IQSIZE
+   107                          SEED_POOL:
+   108  0286  cdae0a                    CALL fq_push_di
+   109  0289  215200                    LD HL,RECORD_SIZE
+   110  028c  19                        ADD HL,DE
+   111  028d  eb                        EX DE,HL
+   112  028e  10f6                      DJNZ SEED_POOL
+   113  0290  af                        XOR A
+   114  0291  324407                    LD (KEYPAD_DROPS),A
+   115  0294  325202                    LD (INBUFFER_KEYPAD),A
+   116  0297  215202                    LD HL,INBUFFER_KEYPAD
+   117  029a  226702                    LD (INBUFFER_KEYPAD_CHAR_PTR),HL
+   118
+   119                                  ; Initialize input queue
+   120  029d  dd211007                  LD IX, IQDESC
+   121  02a1  211607                    LD HL, INPUT_QUEUE
+   122  02a4  3e0a                      LD A, IQSIZE
+   123  02a6  cd790a                    CALL fq_init
+   124
+   125  02a9  af                         XOR A
+   126  02aa  326902                    LD (CURRENT_TASK),A
+   127  02ad  326a02                    LD (LIGHT_DUE),A
+   128  02b0  322a04                    LD (TCB_TASK0+TCB_TID),A
+   129  02b3  3e01                      LD A,1
+   130  02b5  32bc04                    LD (TCB_TASK1+TCB_TID),A
+   131
+   132                                  ; Construct TASK1's initial interrupt frame.
+   133  02b8  314e05                    LD SP,TCB_TASK1@STACK_TOP
+   134  02bb  211e06                    LD HL,TASK1
+   135  02be  e5                        PUSH HL             ; initial PC
+   136  02bf  210000                    LD HL,0
+   137  02c2  060a                      LD B,10             ; 10 register pairs
+   138                          INIT_TASK1_FRAME:
+   139  02c4  e5                        PUSH HL
+   140  02c5  10fd                      DJNZ INIT_TASK1_FRAME
+   141  02c7  ed73bf04                  LD (TCB_TASK1+TCB_SP),SP
+   142
+   143  02cb  3e00                      LD A,T_READY
+   144  02cd  32c104                    LD (TCB_TASK1+TCB_STATE),A
+   145  02d0  3e01                      LD A,T_RUNNING
+   146  02d2  322f04                    LD (TCB_TASK0+TCB_STATE),A
+   147
+   148                                  ; TASK0 starts on its own stack.
+   149  02d5  31bc04                    LD SP,TCB_TASK0@STACK_TOP
+   150  02d8  fb                        EI
+   151  02d9  c3dc02                    JP TASK0
+   152
+   153                          WAIT:
+   154                          TASK0:
+   155  02dc  f3                        DI
+   156                                  ; Terminal still uses its original shared buffer and flag.
+   157  02dd  3a0002                    LD A,(INPUTFLAG_TERMINAL)
+   158  02e0  b7                        OR A
+   159  02e1  c48b05                    CALL NZ,PROCESS_TERMINAL_LINE
+   160  02e4  dd211007                  LD IX,IQDESC
+   161  02e8  cdc90a                    CALL fq_pop_di
+   162  02eb  380d                      JR C,TASK0_IDLE
+   163                                  ; DE is ours until returned. The timer saves the task stack.
+   164  02ed  fb                        EI
+   165  02ee  cdc305                    CALL PROCESS_KEYPAD_LINE
+   166  02f1  dd212a07                  LD IX,FREEDESC
+   167  02f5  cd9a0a                    CALL fq_push_task
+   168  02f8  18e2                      JR WAIT
+   169                          TASK0_IDLE:
+   170                                  ; EI delays interrupt acceptance through HALT. No check/sleep gap.
+   171  02fa  fb                        EI
+   172  02fb  76                        HALT
+   173  02fc  18de                      JR WAIT
+   174                          ;************** End MAIN SYSTEM MONITOR loop ***************
+   175
+   176                          ;************************************************************
+   177                          ;************************* KERNAL ***************************
+   178                          ;************************************************************
+   179
+   180                          ;******************* Interrupt Handler *********************
+   181                          ;***** TIMER
+   182                          ;***********************************************************
+   183                          ; Start Interrupt handler code
+   184                          IHDLR_TIMER:
+   185                                  ; IM2 has already pushed the interrupted PC.
+   186  02fe  f5                        PUSH AF
+   187  02ff  c5                        PUSH BC
+   188  0300  d5                        PUSH DE
+   189  0301  e5                        PUSH HL
+   190  0302  dde5                      PUSH IX
+   191  0304  fde5                      PUSH IY
+   192
+   193                                  ; Save alternate register bank too.
+   194  0306  08                        EX AF,AF'
+   195  0307  d9                        EXX
+   196  0308  f5                        PUSH AF
+   197  0309  c5                        PUSH BC
+   198  030a  d5                        PUSH DE
+   199  030b  e5                        PUSH HL
+   200  030c  d9                        EXX
+   201  030d  08                        EX AF,AF'
+   202
+   203  030e  db00                      IN A,(TIMER_PORT)     ; acknowledge timer
+   204  0310  3a6902                    LD A,(CURRENT_TASK)
+   205  0313  b7                        OR A
+   206  0314  201c                      JR NZ,SWITCH_TO_0
+   207
+   208                          SWITCH_TO_1:
+   209  0316  ed732d04                  LD (TCB_TASK0+TCB_SP),SP
+   210  031a  3e00                      LD A,T_READY
+   211  031c  322f04                    LD (TCB_TASK0+TCB_STATE),A
+   212  031f  3e01                      LD A,T_RUNNING
+   213  0321  32c104                    LD (TCB_TASK1+TCB_STATE),A
+   214  0324  3e01                      LD A,1
+   215  0326  326902                    LD (CURRENT_TASK),A
+   216  0329  326a02                    LD (LIGHT_DUE),A
+   217  032c  ed7bbf04                  LD SP,(TCB_TASK1+TCB_SP)
+   218  0330  1816                      JR RESTORE_TASK
+   219
+   220                          SWITCH_TO_0:
+   221  0332  ed73bf04                  LD (TCB_TASK1+TCB_SP),SP
+   222  0336  3e00                      LD A,T_READY
+   223  0338  32c104                    LD (TCB_TASK1+TCB_STATE),A
+   224  033b  3e01                      LD A,T_RUNNING
+   225  033d  322f04                    LD (TCB_TASK0+TCB_STATE),A
+   226  0340  af                        XOR A
+   227  0341  326902                    LD (CURRENT_TASK),A
+   228  0344  ed7b2d04                  LD SP,(TCB_TASK0+TCB_SP)
+   229
+   230                          RESTORE_TASK:
+   231  0348  08                        EX AF,AF'
+   232  0349  d9                        EXX
+   233  034a  e1                        POP HL
+   234  034b  d1                        POP DE
+   235  034c  c1                        POP BC
+   236  034d  f1                        POP AF
+   237  034e  d9                        EXX
+   238  034f  08                        EX AF,AF'
+   239
+   240  0350  fde1                      POP IY
+   241  0352  dde1                      POP IX
+   242  0354  e1                        POP HL
+   243  0355  d1                        POP DE
+   244  0356  c1                        POP BC
+   245  0357  f1                        POP AF
+   246  0358  fb                        EI
+   247  0359  ed4d                      RETI
+   248                          ;***********************************************************
+   249
+   250                          ;******************* Interrupt Handler *********************
+   251                          ;***** TERMINAL_PORT
+   252                          ;***********************************************************
+   253                          ; Start Interrupt handler code
+   254                          IHDLR_TERMINAL:
+   255  035b  f3                        DI
+   256  035c  f5                        PUSH AF
+   257  035d  dde5                      PUSH IX
+   258  035f  3a0002                    LD A,(INPUTFLAG_TERMINAL)
+   259  0362  b7                        OR A
+   260  0363  c48b05                    CALL NZ,PROCESS_TERMINAL_LINE
+   261  0366  cd5405                    CALL READ_LINE_TERMINAL      ; Read the characters from the terminal
+   262  0369  dde1                      POP IX
+   263  036b  f1                        POP AF
+   264  036c  fb                        EI
+   265  036d  ed4d                      RETI
+   266                          ;***********************************************************
+   267
+   268                          ;******************* Interrupt Handler *********************
+   269                          ;***** STATUSLEDS_PORT
+   270                          ;***********************************************************
+   271                          ; Start Interrupt handler code
+   272                          IHDLR_STATUSLEDS:
+   273  036f  f3                        DI
+   274  0370  f5                        PUSH AF
+   275  0371  db02                      IN A,(STATUSLEDS_PORT)
+   276  0373  dde5                      PUSH IX
+   277  0375  dd214406                  LD IX, LED_STATUS_CHANGED_MSG
+   278  0379  cdd505                    CALL PRINT_LINE
+   279  037c  dde1                      POP IX
+   280  037e  f1                        POP AF
+   281  037f  fb                        EI
+   282  0380  ed4d                      RETI
+   283                          ;***********************************************************
+   284
+   285                          ;******************* Interrupt Handler *********************
+   286                          ;***** SWITCHES_PORT
+   287                          ;***********************************************************
+   288                          ; Start Interrupt handler code
+   289                          IHDLR_SWITCHES:
+   290  0382  f3                        DI
+   291  0383  f5                        PUSH AF
+   292  0384  db03                      IN A,(SWITCHES_PORT)
+   293  0386  dde5                      PUSH IX
+   294  0388  dd219c06                  LD IX, SWITCH_EVENT_MSG
+   295  038c  cdd505                    CALL PRINT_LINE
+   296  038f  dde1                      POP IX
+   297  0391  f1                        POP AF
+   298  0392  fb                        EI
+   299  0393  ed4d                      RETI
+   300                          ;***********************************************************
+   301
+   302                          ;******************* Interrupt Handler *********************
+   303                          ;***** BUTTON_PORT
+   304                          ;***********************************************************
+   305                          ; Start Interrupt handler code
+   306                          IHDLR_BUTTON:
+   307  0395  f3                        DI
+   308  0396  f5                        PUSH AF
+   309  0397  db04                      IN A,(BUTTON_PORT)
+   310  0399  dde5                      PUSH IX
+   311  039b  dd21bc06                  LD IX, BUTTON_EVENT_MSG
+   312  039f  cdd505                    CALL PRINT_LINE
+   313  03a2  dde1                      POP IX
+   314  03a4  f1                        POP AF
+   315  03a5  fb                        EI
+   316  03a6  ed4d                      RETI
+   317                          ;***********************************************************
+   318
+   319                          ;******************* Interrupt Handler *********************
+   320                          ;***** KEYPAD_PORT
+   321                          ;***********************************************************
+   322                          ; Start Interrupt handler code
+   323                          IHDLR_KEYPAD:
+   324  03a8  f3                        DI
+   325  03a9  f5                        PUSH AF
+   326  03aa  db06                      IN A,(HEXKEYPAD_PORT)
+   327  03ac  b7                        OR A
+   328  03ad  2851                      JR Z,IHDLR_KEYPAD_DONE
+   329  03af  fe23                      CP HASH
+   330  03b1  280a                      JR Z,KEYPAD_COMPLETE
+   331  03b3  cda605                    CALL APPEND_KEYPAD_CHAR
+   332  03b6  3848                      JR C,IHDLR_KEYPAD_DONE  ; Ignore overflow until #
+   333  03b8  cd1a06                    CALL PRINT_CHAR_LCD
+   334  03bb  1843                      JR IHDLR_KEYPAD_DONE
+   335                          KEYPAD_COMPLETE:
+   336  03bd  3e0a                      LD A,NEWLINE
+   337  03bf  d305                      OUT (LCD_PORT),A
+   338  03c1  c5                        PUSH BC
+   339  03c2  d5                        PUSH DE
+   340  03c3  e5                        PUSH HL
+   341  03c4  dde5                      PUSH IX
+   342  03c6  dd212a07                  LD IX,FREEDESC
+   343  03ca  cdc90a                    CALL fq_pop_di
+   344  03cd  3820                      JR C,DROP_KEYPAD
+   345  03cf  d5                        PUSH DE                 ; retain record base while DE advances
+   346  03d0  3e06                      LD A,HEXKEYPAD_PORT
+   347  03d2  12                        LD (DE),A
+   348  03d3  13                        INC DE
+   349  03d4  215202                    LD HL,INBUFFER_KEYPAD
+   350                          COPY_KEYPAD:
+   351  03d7  7e                        LD A,(HL)
+   352  03d8  12                        LD (DE),A
+   353  03d9  23                        INC HL
+   354  03da  13                        INC DE
+   355  03db  b7                        OR A
+   356  03dc  20f9                      JR NZ,COPY_KEYPAD       ; includes EOS, at most 21 bytes
+   357  03de  d1                        POP DE
+   358  03df  dd211007                  LD IX,IQDESC
+   359  03e3  cdae0a                    CALL fq_push_di
+   360  03e6  300b                      JR NC,RESET_KEYPAD
+   361  03e8  dd212a07                  LD IX,FREEDESC          ; defensive rollback on failed publication
+   362  03ec  cdae0a                    CALL fq_push_di
+   363                          DROP_KEYPAD:
+   364  03ef  214407                    LD HL,KEYPAD_DROPS
+   365  03f2  34                        INC (HL)                ; newest line dropped, modulo 256
+   366                          RESET_KEYPAD:
+   367  03f3  215202                    LD HL,INBUFFER_KEYPAD
+   368  03f6  3600                      LD (HL),EOS
+   369  03f8  226702                    LD (INBUFFER_KEYPAD_CHAR_PTR),HL
+   370  03fb  dde1                      POP IX
+   371  03fd  e1                        POP HL
+   372  03fe  d1                        POP DE
+   373  03ff  c1                        POP BC
+   374                          IHDLR_KEYPAD_DONE:
+   375  0400  f1                        POP AF
+   376  0401  fb                        EI
+   377  0402  ed4d                      RETI
+   378                          ;***********************************************************
+   379
+   380                          ;******************* Interrupt Handler *********************
+   381                          ;***** EXTINTA_PORT
+   382                          ;***********************************************************
+   383                          ; Start Interrupt handler code
+   384                          IHDLR_EXTINTA:
+   385  0404  f3                        DI
+   386  0405  f5                        PUSH AF
+   387  0406  db07                      IN A,(EXTINTA_PORT)
+   388  0408  dde5                      PUSH IX
+   389  040a  dd215e06                  LD IX, INTA_RCVD_MSG
+   390  040e  cdd505                    CALL PRINT_LINE
+   391  0411  dde1                      POP IX
+   392  0413  f1                        POP AF
+   393  0414  fb                        EI
+   394  0415  ed4d                      RETI
+   395                          ;***********************************************************
+   396
+   397                          ;******************* Interrupt Handler *********************
+   398                          ;***** EXTINTB_PORT
+   399                          ;***********************************************************
+   400                          ; Start Interrupt handler code
+   401                          IHDLR_EXTINTB:
+   402  0417  f3                        DI
+   403  0418  f5                        PUSH AF
+   404  0419  db08                      IN A,(EXTINTB_PORT)
+   405  041b  dde5                      PUSH IX
+   406  041d  dd217d06                  LD IX, INTB_RCVD_MSG
+   407  0421  cdd505                    CALL PRINT_LINE
+   408  0424  dde1                      POP IX
+   409  0426  f1                        POP AF
+   410  0427  fb                        EI
+   411  0428  ed4d                      RETI
+   412                          ;***********************************************************
+   413
+   414                          ;************************************************************
+   415                          ;******************* TASK CONTROL BLOCKS ********************
+   416                          ;************************************************************
+   417                          TCB_TASK0:
+   418  042a  00                @TID:    DB 0 ; Task ID
+   419  042b  0000              @PC:     DW 0 ; Task program counter
+   420  042d  0000              @SP:     DW 0 ; Task stack pointer
+   421  042f  00                @STATE:  DB 0 ; Task state
+   422  0430  0000              @AF:     DW 0
+   423  0432  0000              @BC:     DW 0
+   424  0434  0000              @DE:     DW 0
+   425  0436  0000              @HL:     DW 0
+   426  0438  0000              @IX:     DW 0
+   427  043a  0000              @IY:     DW 0
+   428  043c  0000000000000000  @STACK:  DEFS TASK_STACK_SIZE,0
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+   429                          @STACK_TOP:
+   430
+   431                          TCB_TASK1:
+   432  04bc  00                @TID:    DB 0 ; Task ID
+   433  04bd  0000              @PC:     DW 0 ; Task program counter
+   434  04bf  0000              @SP:     DW 0 ; Task stack pointer
+   435  04c1  00                @STATE:  DB 0 ; Task state
+   436  04c2  0000              @AF:     DW 0
+   437  04c4  0000              @BC:     DW 0
+   438  04c6  0000              @DE:     DW 0
+   439  04c8  0000              @HL:     DW 0
+   440  04ca  0000              @IX:     DW 0
+   441  04cc  0000              @IY:     DW 0
+   442  04ce  0000000000000000  @STACK:  DEFS TASK_STACK_SIZE,0
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+   443                          @STACK_TOP:
+   444
+   445                          ;************************************************************
+   446                          ;******************** TASK CONTROL TABLE ********************
+   447                          ;************************************************************
+   448                          TCT:
+   449                          TCT_T0:
+   450  054e  00                @TID:   DB 0
+   451  054f  0000              @TCB:   DW 0
+   452                          TCT_T1:
+   453  0551  00                @TID:   DB 0
+   454  0552  0000              @TCB:   DW 0
+   455
+   456                          ;************************************************************
+   457                          ;*********************** TASK SWAPPING **********************
+   458                          ;************************************************************
+   459
+   460
+   461                          ;===========================================================
+   462                          ;===========================================================
+   463                          ;===========================================================
+   464
+   465
+   466                          ;************************************************************
+   467                          ;******************** SUPPORT ROUTINES **********************
+   468                          ;************************************************************
+   469
+   470                          ;**************** Subroutine: READ_LINE ********************
+   471                          ;*** Reads chars from terminal buffer into INBUFFER
+   472                          ;*** Terminates string with EOS
+   473                          ;*** Max line size is 80 chars
+   474                          ;***********************************************************
+   475                          READ_LINE_TERMINAL:
+   476  0554  f5                        PUSH AF
+   477  0555  dde5                      PUSH IX
+   478  0557  c5                        PUSH BC
+   479  0558  dd210102                  LD   IX, INBUFFER_TERMINAL
+   480  055c  0600                      LD   B,0
+   481
+   482                          read_char_term:
+   483  055e  db01                      IN   A,(TERMINAL_PORT)
+   484  0560  fe0a                      CP   NEWLINE         ; LF?
+   485  0562  280d                      JR   Z,got_lf        ; Don't store the LF
+   486
+   487  0564  dd7700                    LD   (IX+0),A        ; Store character
+   488  0567  dd23                      INC  IX              ; Advance write pointer
+   489  0569  04                        INC  B               ; Increase character count
+   490
+   491  056a  78                        LD   A,B
+   492  056b  fe50                      CP   INBUFFER_TERMINAL_SIZE
+   493  056d  2808                      JR   Z,buffer_full
+   494  056f  18ed                      JR   read_char_term
+   495
+   496                          got_lf:
+   497  0571  dd360000                  LD   (IX+0),EOS     ; Terminate string with EOS
+   498  0575  180a                      JR   done_read_line_term
+   499
+   500                          buffer_full:
+   501  0577  db01                      IN A,(TERMINAL_PORT)
+   502  0579  fe0a                      CP NEWLINE
+   503  057b  20fa                      JR NZ,buffer_full
+   504  057d  dd360000                  LD (IX+0),EOS
+   505
+   506                          done_read_line_term:
+   507  0581  3e01                      LD A, 0x01
+   508  0583  320002                    LD (INPUTFLAG_TERMINAL), A      ; Set flag we have data
+   509  0586  c1                        POP BC
+   510  0587  dde1                      POP IX
+   511  0589  f1                        POP AF
+   512  058a  c9                        RET                  ; INBUFFER contains string terminated by EOS
+   513
+   514                          ; !!!TO BE IMPLEMENTED!!!
+   515                          ;**************** Subroutine: PROCESS_TERMINAL_LINE *****************
+   516                          ;*** Retrieves and tests terminal lines *********************
+   517                          ;*** If prefixed by '*', treats as Command
+   518                          ;*** Else, just echos the line to the terminal
+   519                          ;**********************************************************
+   520                          PROCESS_TERMINAL_LINE:
+   521                                  ; Test for monitor command, if so, call monitor handler
+   522                                  ; otherwise no need to do anything
+   523  058b  f5                        PUSH AF
+   524  058c  dde5                      PUSH IX
+   525  058e  c5                        PUSH BC
+   526  058f  dd210102                  LD IX, INBUFFER_TERMINAL
+   527  0593  dd7e00                    LD A, (IX+0) ; Get first character from input buffer
+   528                                  ; Check for command (TBD)
+   529                                  ; Consider implementing a jump table with RST p instructions
+   530                                  ; to vector to a Command service routine
+   531                                  ; Just echo for now !!!!!!!!!!!
+   532
+   533                          PROCESS_TERMINAL_LINE_DONE:
+   534  0596  dd210102                  LD IX, INBUFFER_TERMINAL
+   535  059a  cdd505                    CALL PRINT_LINE             ; print to virtual terminal
+   536  059d  af                        XOR A
+   537  059e  320002                    LD (INPUTFLAG_TERMINAL),A
+   538  05a1  c1                        POP BC
+   539  05a2  dde1                      POP IX
+   540  05a4  f1                        POP AF
+   541  05a5  c9                        RET
+   542
+   543                          ;**************** Subroutine: APPEND_KEYPAD_CHAR ***************
+   544                          ; A: Input - character to append
+   545                          ; Append character in A to keypad buffer.
+   546                          ; Carry clear = success
+   547                          ; Carry set   = buffer full
+   548                          ; Preserves A, HL and DE.
+   549                          ;***********************************************************
+   550                          APPEND_KEYPAD_CHAR:
+   551  05a6  e5                        PUSH HL
+   552  05a7  d5                        PUSH DE
+   553
+   554  05a8  2a6702                    LD HL,(INBUFFER_KEYPAD_CHAR_PTR)
+   555  05ab  116602                    LD DE,INBUFFER_KEYPAD+INBUFFER_KEYPAD_SIZE
+   556
+   557  05ae  e5                        PUSH HL
+   558  05af  b7                        OR A                  ; Clear carry
+   559  05b0  ed52                      SBC HL,DE             ; Compare pointer to limit
+   560  05b2  e1                        POP HL
+   561  05b3  300a                      JR NC,KEYPAD_FULL     ; No room for another char
+   562
+   563  05b5  77                        LD (HL),A             ; Store character
+   564  05b6  23                        INC HL
+   565  05b7  226702                    LD (INBUFFER_KEYPAD_CHAR_PTR),HL
+   566  05ba  3600                      LD (HL),0             ; Maintain EOS terminator
+   567
+   568  05bc  b7                        OR A                  ; Carry clear: success
+   569  05bd  1801                      JR KEYPAD_DONE
+   570
+   571                          KEYPAD_FULL:
+   572  05bf  37                        SCF                   ; Carry set: buffer full
+   573
+   574                          KEYPAD_DONE:
+   575  05c0  d1                        POP DE
+   576  05c1  e1                        POP HL
+   577  05c2  c9                        RET
+   578
+   579
+   580                          ;**************** Subroutine: PROCESS_KEYPAD_LINE *****************
+   581                          ; DE = private record, preserved for release. TASK0 only.
+   582                          PROCESS_KEYPAD_LINE:
+   583  05c3  d5                        PUSH DE
+   584  05c4  dde1                      POP IX
+   585  05c6  dd23                      INC IX                  ; skip source byte
+   586                                  ; Serialize one bounded LCD replay with immediate ISR echo.
+   587                                  ; Never append old output to a newer partial line.
+   588  05c8  f3                        DI
+   589  05c9  3a5202                    LD A,(INBUFFER_KEYPAD)
+   590  05cc  b7                        OR A
+   591  05cd  ccfc05                    CALL Z,PRINT_LINE_LCD
+   592  05d0  fb                        EI
+   593  05d1  cdd505                    CALL PRINT_LINE         ; timer may switch tasks during output
+   594  05d4  c9                        RET
+   595
+   596                          ;**************** Subroutine: PRINT_LINE *******************
+   597                          ;*** IX: Input - points to buffer
+   598                          ;*** Processes input string until EOS char
+   599                          ;*** Writes to TERMINAL_OUT and ends line with NL char
+   600                          ;***********************************************************
+   601                          PRINT_LINE:
+   602  05d5  f5                        PUSH AF
+   603  05d6  dde5                      PUSH IX
+   604                          L_PRINT_LINE:
+   605  05d8  dd7e00                    LD A, (IX+0)
+   606  05db  fe00                      CP EOS         ; End of string?
+   607  05dd  caeb05                    JP Z, DONE_PRINT_LINE
+   608  05e0  fe0a                      CP NEWLINE
+   609  05e2  caeb05                    JP Z, DONE_PRINT_LINE
+   610  05e5  d301                      OUT (TERMINAL_PORT), A
+   611  05e7  dd23                      INC IX
+   612  05e9  18ed                      JR L_PRINT_LINE         ; Loop
+   613                          DONE_PRINT_LINE:                ; Finish by writing a NL to terminal
+   614  05eb  3e0a                      LD A, NEWLINE
+   615  05ed  d301                      OUT (TERMINAL_PORT), A
+   616  05ef  dde1                      POP IX
+   617  05f1  f1                        POP AF
+   618  05f2  c9                        RET
+   619
+   620                          ;**************** Subroutine: PRINT_CHAR *******************
+   621                          ;*** A: Input - character to output
+   622                          ;*** Writes to TERMINAL_OUT and ends line with NL char
+   623                          ;***********************************************************
+   624                          PRINT_CHAR:
+   625  05f3  f5                        PUSH AF
+   626  05f4  d301                      OUT (TERMINAL_PORT), A
+   627                                  ; Finish by writing a NL to terminal
+   628  05f6  3e0a                      LD A, NEWLINE
+   629  05f8  d301                      OUT (TERMINAL_PORT), A
+   630  05fa  f1                        POP AF
+   631  05fb  c9                        RET
+   632
+   633                          ;**************** Subroutine: PRINT_LINE_LCD ***************
+   634                          ;*** IX: Input - points to buffer
+   635                          ;*** Processes input string until EOS char
+   636                          ;*** Writes to LCD_PORT and ends line with NL char
+   637                          ;*** Limit of 20 chars or EOS, whichever comes first
+   638                          ;***********************************************************
+   639                          PRINT_LINE_LCD:
+   640  05fc  f5                        PUSH AF
+   641  05fd  dde5                      PUSH IX
+   642                          L_PRINT_LINE_LCD:
+   643  05ff  dd7e00                    LD A, (IX+0)
+   644  0602  fe00                      CP EOS         ; End of string?
+   645  0604  ca1206                    JP Z, DONE_PRINT_LINE_LCD
+   646  0607  fe0a                      CP NEWLINE
+   647  0609  ca1206                    JP Z, DONE_PRINT_LINE_LCD
+   648  060c  d305                      OUT (LCD_PORT), A
+   649  060e  dd23                      INC IX
+   650  0610  18ed                      JR L_PRINT_LINE_LCD         ; Loop
+   651                          DONE_PRINT_LINE_LCD:                ; Finish by writing a NL to terminal
+   652  0612  3e0a                      LD A, NEWLINE
+   653  0614  d305                      OUT (LCD_PORT), A
+   654  0616  dde1                      POP IX
+   655  0618  f1                        POP AF
+   656  0619  c9                        RET
+   657
+   658                          ;**************** Subroutine: PRINT_CHAR_LCD ***************
+   659                          ;*** A: Input - character to output
+   660                          ;*** Writes to LCD_PORT
+   661                          ;***********************************************************
+   662                          PRINT_CHAR_LCD:
+   663                                 ; PUSH AF
+   664                                  ;CP HASH
+   665                                  ;JR NZ, LCD_EMIT
+   666                                  ;LD A, NEWLINE
+   667                          ;LCD_EMIT:
+   668  061a  d305                      OUT (LCD_PORT), A
+   669                                  ;POP AF
+   670  061c  c9                        RET
+   671
+   672                          ;**************** TASK1: ROTATE_LIGHTS ********************
+   673                          ;*** Maintains current LED status
+   674                          ;*** Shifts the ON LED one place left with carry on each call
+   675                          ;*** Disable interrupts before calling
+   676                          ;*** Preserves all registers
+   677                          ;*** Randomly sets/clears the 8 LEDs
+   678                          ;***********************************************************
+   679                          ALLLEDSON       EQU     0x00
+   680                          ALLLEDSOFF      EQU     0xFF
+   681                          LED0ON          EQU     0xFE
+   682  061d  fe                LEDSTATE:       DB      LED0ON ; Initially all off
+   683
+   684                          TASK1:
+   685  061e  f3                        DI
+   686  061f  3a6a02                    LD A,(LIGHT_DUE)
+   687  0622  b7                        OR A
+   688  0623  280a                      JR Z,TASK1_IDLE
+   689  0625  af                        XOR A
+   690  0626  326a02                    LD (LIGHT_DUE),A
+   691  0629  fb                        EI
+   692  062a  cd3306                    CALL ROTATE_LIGHTS
+   693  062d  18ef                      JR TASK1
+   694
+   695                          TASK1_IDLE:
+   696  062f  fb                        EI
+   697  0630  76                        HALT
+   698  0631  18eb                      JR TASK1
+   699
+   700                          ROTATE_LIGHTS:
+   701  0633  f5                        PUSH AF
+   702                                  ; Set the state byte before sending to STATUSLEDS_PORT
+   703                                  ; Shift
+   704  0634  3a1d06                    LD A, (LEDSTATE)
+   705                                  ; Rorate one LED left
+   706  0637  07                        RLCA
+   707  0638  d302                      OUT (STATUSLEDS_PORT), A
+   708  063a  321d06                    LD (LEDSTATE), A  ; Save current LED state
+   709  063d  00                        NOP
+   710  063e  00                        NOP
+   711  063f  00                        NOP
+   712  0640  00                        NOP
+   713  0641  00                        NOP
+   714  0642  f1                        POP AF
+   715  0643  c9                        RET
+   716
+   717                          ;**************** Messages *********************************
+   718                          ;*** Each string terminated by NULL ************************
+   719                          ;***********************************************************
+   720  0644  537461747573204c  LED_STATUS_CHANGED_MSG:         DB "Status LEDs have changed.", 0
+              4544732068617665
+              206368616e676564
+              2e00
+   721  065e  45787465726e616c  INTA_RCVD_MSG:                  DB "External interrupt A received.", 0
+              20696e7465727275
+              7074204120726563
+              65697665642e00
+   722  067d  45787465726e616c  INTB_RCVD_MSG:                  DB "External interrupt B received.", 0
+              20696e7465727275
+              7074204220726563
+              65697665642e00
+   723  069c  4465746563746564  SWITCH_EVENT_MSG:               DB "Detected a switch state change.", 0
+              2061207377697463
+              6820737461746520
+              6368616e67652e00
+   724  06bc  4465746563746564  BUTTON_EVENT_MSG:               DB "Detected a button state change.", 0
+              206120627574746f
+              6e20737461746520
+              6368616e67652e00
+   725  06dc  5265636569766564  KEYPAD_EVENT_MSG:               DB "Received keypad event.", 0
+              206b657970616420
+              6576656e742e00
+   726  06f3  496e76616c696420  KEYPAD_INVALID_CMD_MSG:         DB "Invalid command", 0
+              636f6d6d616e6400
+   727  0703  54696d6572206576  TIMER_EVENT_MSG:                DB "Timer event.", 0
+              656e742e00
+   728
+   729                          ; Ready and free queues hold record addresses, never copies of the text.
+   730  0710  000000000000      IQDESC:         DEFS 6
+   731  0716  0000000000000000  INPUT_QUEUE:    DEFS 2 * IQSIZE
+              0000000000000000
+              00000000
+   732  072a  000000000000      FREEDESC:       DEFS 6
+   733  0730  0000000000000000  FREE_QUEUE:     DEFS 2 * IQSIZE
+              0000000000000000
+              00000000
+   734  0744  00                KEYPAD_DROPS:   DB 0
+   735                          ; Source port + space for a future terminal line and EOS.
+   736                          RECORD_SIZE     EQU 1 + INBUFFER_TERMINAL_SIZE + 1
+   737  0745  0000000000000000  STRING_HEAP:    DEFS RECORD_SIZE * IQSIZE
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              0000000000000000
+              00000000
+   738
+   739                          INCLUDE "fifo_reentrant.asm"
+fifo_reentrant.asm:
      1                          ; Include once. IX -> private six-byte descriptor
      2                          ; +0,+1 storage base, +2 capacity in words, +3 used, +4 read, +5 write.
      3                          ; DE = item. AF volatile, carry set on failure. See FIFO.md before use.
-     4                          
+     4
      5                          ; HL -> storage, A = 1..255. Initialize before publishing to other contexts.
      6                          fq_init:
-     7  09fd  b7                    or a
-     8  09fe  2814                  jr z,fq_fail
-     9  0a00  dd7500                ld (ix+0),l
-    10  0a03  dd7401                ld (ix+1),h
-    11  0a06  dd7702                ld (ix+2),a
-    12  0a09  af                    xor a
-    13  0a0a  dd7703                ld (ix+3),a
-    14  0a0d  dd7704                ld (ix+4),a
-    15  0a10  dd7705                ld (ix+5),a
-    16  0a13  c9                    ret
+     7  0a79  b7                    or a
+     8  0a7a  2814                  jr z,fq_fail
+     9  0a7c  dd7500                ld (ix+0),l
+    10  0a7f  dd7401                ld (ix+1),h
+    11  0a82  dd7702                ld (ix+2),a
+    12  0a85  af                    xor a
+    13  0a86  dd7703                ld (ix+3),a
+    14  0a89  dd7704                ld (ix+4),a
+    15  0a8c  dd7705                ld (ix+5),a
+    16  0a8f  c9                    ret
     17                          fq_fail:
-    18  0a14  37                    scf
-    19  0a15  c9                    ret
-    20                          
+    18  0a90  37                    scf
+    19  0a91  c9                    ret
+    20
     21                          ; Automatic entries for zen80 and CPUs with reliable LD A,I parity.
     22                          ; An interrupt before DI must preserve AF and return enabled.
     23                          fq_push:
-    24  0a16  ed57                  ld a,i
-    25  0a18  f3                    di
-    26  0a19  e2320a                jp po,fq_push_di
-    27  0a1c  1801                  jr fq_push_enabled
+    24  0a92  ed57                  ld a,i
+    25  0a94  f3                    di
+    26  0a95  e2ae0a                jp po,fq_push_di
+    27  0a98  1801                  jr fq_push_enabled
     28                          fq_push_task:
-    29  0a1e  f3                    di
+    29  0a9a  f3                    di
     30                          fq_push_enabled:
-    31  0a1f  cd320a                call fq_push_di
-    32  0a22  fb                    ei
-    33  0a23  c9                    ret
-    34                          
+    31  0a9b  cdae0a                call fq_push_di
+    32  0a9e  fb                    ei
+    33  0a9f  c9                    ret
+    34
     35                          fq_pop:
-    36  0a24  ed57                  ld a,i
-    37  0a26  f3                    di
-    38  0a27  e24d0a                jp po,fq_pop_di
-    39  0a2a  1801                  jr fq_pop_enabled
+    36  0aa0  ed57                  ld a,i
+    37  0aa2  f3                    di
+    38  0aa3  e2c90a                jp po,fq_pop_di
+    39  0aa6  1801                  jr fq_pop_enabled
     40                          fq_pop_task:
-    41  0a2c  f3                    di
+    41  0aa8  f3                    di
     42                          fq_pop_enabled:
-    43  0a2d  cd4d0a                call fq_pop_di
-    44  0a30  fb                    ei
-    45  0a31  c9                    ret
-    46                          
+    43  0aa9  cdc90a                call fq_pop_di
+    44  0aac  fb                    ei
+    45  0aad  c9                    ret
+    46
     47                          ; Already masked (including IM 2 handlers). No EI on either path.
     48                          fq_push_di:
-    49  0a32  dd7e03                ld a,(ix+3)
-    50  0a35  ddbe02                cp (ix+2)
-    51  0a38  30da                  jr nc,fq_fail
-    52  0a3a  e5                    push hl
-    53  0a3b  dd7e05                ld a,(ix+5)
-    54  0a3e  cd660a                call fq_slot
-    55  0a41  73                    ld (hl),e
-    56  0a42  23                    inc hl
-    57  0a43  72                    ld (hl),d
-    58  0a44  dd7705                ld (ix+5),a
-    59  0a47  dd3403                inc (ix+3)
-    60  0a4a  e1                    pop hl
-    61  0a4b  b7                    or a
-    62  0a4c  c9                    ret
-    63                          
+    49  0aae  dd7e03                ld a,(ix+3)
+    50  0ab1  ddbe02                cp (ix+2)
+    51  0ab4  30da                  jr nc,fq_fail
+    52  0ab6  e5                    push hl
+    53  0ab7  dd7e05                ld a,(ix+5)
+    54  0aba  cde20a                call fq_slot
+    55  0abd  73                    ld (hl),e
+    56  0abe  23                    inc hl
+    57  0abf  72                    ld (hl),d
+    58  0ac0  dd7705                ld (ix+5),a
+    59  0ac3  dd3403                inc (ix+3)
+    60  0ac6  e1                    pop hl
+    61  0ac7  b7                    or a
+    62  0ac8  c9                    ret
+    63
     64                          fq_pop_di:
-    65  0a4d  dd7e03                ld a,(ix+3)
-    66  0a50  b7                    or a
-    67  0a51  28c1                  jr z,fq_fail
-    68  0a53  e5                    push hl
-    69  0a54  dd7e04                ld a,(ix+4)
-    70  0a57  cd660a                call fq_slot
-    71  0a5a  5e                    ld e,(hl)
-    72  0a5b  23                    inc hl
-    73  0a5c  56                    ld d,(hl)
-    74  0a5d  dd7704                ld (ix+4),a
-    75  0a60  dd3503                dec (ix+3)
-    76  0a63  e1                    pop hl
-    77  0a64  b7                    or a
-    78  0a65  c9                    ret
-    79                          
+    65  0ac9  dd7e03                ld a,(ix+3)
+    66  0acc  b7                    or a
+    67  0acd  28c1                  jr z,fq_fail
+    68  0acf  e5                    push hl
+    69  0ad0  dd7e04                ld a,(ix+4)
+    70  0ad3  cde20a                call fq_slot
+    71  0ad6  5e                    ld e,(hl)
+    72  0ad7  23                    inc hl
+    73  0ad8  56                    ld d,(hl)
+    74  0ad9  dd7704                ld (ix+4),a
+    75  0adc  dd3503                dec (ix+3)
+    76  0adf  e1                    pop hl
+    77  0ae0  b7                    or a
+    78  0ae1  c9                    ret
+    79
     80                          ; HL = base + 2*index (16-bit), A = next index modulo capacity.
     81                          fq_slot:
-    82  0a66  c5                    push bc
-    83  0a67  6f                    ld l,a
-    84  0a68  2600                  ld h,0
-    85  0a6a  29                    add hl,hl
-    86  0a6b  dd4e00                ld c,(ix+0)
-    87  0a6e  dd4601                ld b,(ix+1)
-    88  0a71  09                    add hl,bc
-    89  0a72  c1                    pop bc
-    90  0a73  3c                    inc a
-    91  0a74  ddbe02                cp (ix+2)
-    92  0a77  d8                    ret c
-    93  0a78  af                    xor a
-    94  0a79  c9                    ret
-    95                          
-/Users/chris/Development/go_Projects/z80workbench/sampleZ80code/monitor.asm:
-   721                          
+    82  0ae2  c5                    push bc
+    83  0ae3  6f                    ld l,a
+    84  0ae4  2600                  ld h,0
+    85  0ae6  29                    add hl,hl
+    86  0ae7  dd4e00                ld c,(ix+0)
+    87  0aea  dd4601                ld b,(ix+1)
+    88  0aed  09                    add hl,bc
+    89  0aee  c1                    pop bc
+    90  0aef  3c                    inc a
+    91  0af0  ddbe02                cp (ix+2)
+    92  0af3  d8                    ret c
+    93  0af4  af                    xor a
+    94  0af5  c9                    ret
+    95
+monitor.asm:
+   740

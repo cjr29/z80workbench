@@ -25,11 +25,6 @@ func TestRunWakeAndStop(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Exercise the HALT variant of WAIT in memory only. The shipped monitor uses NOP.
-	if image[0x275] != 0 {
-		t.Fatal("WAIT moved")
-	}
-	image[0x275] = 0x76
 	mem.Load(0, image)
 	var out bytes.Buffer
 	terminalDevice.SetOutputHandler(func(b byte) { out.WriteByte(b) })
@@ -88,6 +83,11 @@ func TestRunWakeAndStop(t *testing.T) {
 	panelInputs.ExternalB.Request()
 	mu.Unlock()
 	wait(func() bool { return cpu.Halted && !interruptController.HasPendingInterrupt() })
+	// The first timer selected TASK1. Resume TASK0 to drain terminal input.
+	timerServiceInstance.source.Request()
+	wait(func() bool {
+		return cpu.Halted && !interruptController.HasPendingInterrupt() && bytes.HasSuffix(out.Bytes(), []byte("Hello\n"))
+	})
 	mu.Lock()
 	got := out.String()
 	out.Reset()
