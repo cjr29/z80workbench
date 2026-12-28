@@ -144,8 +144,7 @@ TASK0:
         ; Check if there is a Ready task in the queue and start it
         ; CALL fq_pop_di
         EI
-        ;HALT
-        NOP
+        HALT
         JP WAIT
 ;************** End MAIN SYSTEM MONITOR loop ***************
 
@@ -662,8 +661,7 @@ TASK1:
 
 TASK1_IDLE:
         EI
-        ;HALT
-        NOP
+        HALT
         JR TASK1
 
 ROTATE_LIGHTS:
