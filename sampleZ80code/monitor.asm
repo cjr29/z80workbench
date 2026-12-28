@@ -7,6 +7,7 @@ org     0x0000
 ; Flat image, assembled as one module.
 
 ; Constants
+SP_MAIN                         EQU 0xFFFF
 IHDLR_UNKNOWN:                  EQU 0x00
 IHDLR_TERMINAL_VECTOR:          EQU 0x02
 MONITOR_ROM:                    EQU 0x0000
@@ -30,6 +31,27 @@ SPACE:                          EQU ' '
 INBUFFER_TERMINAL_SIZE          EQU 80
 INBUFFER_KEYPAD_SIZE            EQU 20
 IQSIZE                          EQU 10  ; input queue size, 10 words
+
+TASK_STACK_SIZE                 EQU 128
+
+; Task states
+T_READY                         EQU 0x00
+T_RUNNING                       EQU 0x01
+T_BLOCKED                       EQU 0x02
+
+; TCB Offsets
+TCB_TID                         EQU 0
+TCB_PC                          EQU 1
+TCB_SP                          EQU 3
+TCB_STATE                       EQU 5
+TCB_AF                          EQU 6
+TCB_BC                          EQU 8
+TCB_DE                          EQU 10
+TCB_HL                          EQU 12
+TCB_IX                          EQU 14
+TCB_IY                          EQU 16
+TCB_STACK                       EQU 18
+TCB_STACK_TOP                   EQU 20
 
 ; ============================================================
 ; MONITOR ENTRY
@@ -68,7 +90,8 @@ INBUFFER_KEYPAD_CHAR_PTR: DW INBUFFER_KEYPAD    ; Points to next char in buffer
 MAIN:   
         ; Iniitialize monitor
         DI      ; Disable int during initialization
-        LD SP, 0xFFFF
+
+        LD SP, SP_MAIN
         LD A, INTERRUPT_VECTOR_TABLE_MSB
         LD I, A ; Set Interrupt Vector to MSB of the Interrupt Vector Table address
         IM 2    ; Set interrupt mode to 2
@@ -77,11 +100,32 @@ MAIN:
         LD HL, INPUT_QUEUE
         LD A, IQSIZE
         CALL fq_init
+
+        ; Initialize task control blocks before enabling interrupts
+        ; Task 0
+        LD IX, TCB_TASK0
+        LD A, 0 ; TID 0
+        LD (IX+TCB_TID),A ; @TID
+        LD SP,TCB_TASK0@STACK_TOP ; load SP with top of stack
+        LD (TCB_TASK0+TCB_SP), SP
+        LD (TCB_TASK0+TCB_PC), TASK0
+        LD (IX+TCB_STATE),T_READY
+        ; Task 1
+        LD IX, TCB_TASK0
+        LD A, 1 ; TID 1
+        LD (IX+TCB_TID),A ; @TID
+        LD SP,TCB_TASK1@STACK_TOP ; load SP with top of stack
+        LD (TCB_TASK1+TCB_SP), SP
+        LD (TCB_TASK1+TCB_PC), TASK1
+        LD (IX+TCB_STATE),T_READY
+        LD SP, SP_MAIN ; restore main SP
+
         EI      ; Enable interrupts
 
 WAIT:
+TASK0:
         NOP
-        DI                      ; Own both buffers through flag test and reset
+        DI    ; Own both buffers through flag test and reset
         LD A, (INPUTFLAG_KEYPAD)
         OR A
         CALL NZ, PROCESS_KEYPAD_LINE
@@ -292,6 +336,9 @@ TCT_T1:
 @TID:   DB 0
 @TCB:   DW 0
 
+;************************************************************
+;*********************** TASK SWAPPING **********************
+;************************************************************
 
 
 ;===========================================================
@@ -527,7 +574,7 @@ PRINT_CHAR_LCD:
 ;*** IY = returned address
 ;***********************************************************
 
-;**************** Subroutine: ROTATE_LIGHTS ********************
+;**************** TASK1: ROTATE_LIGHTS ********************
 ;*** Maintains current LED status
 ;*** Shifts the ON LED one place left with carry on each call
 ;*** Disable interrupts before calling
@@ -538,6 +585,7 @@ ALLLEDSON       EQU     0x00
 ALLLEDSOFF      EQU     0xFF
 LED0ON          EQU     0xFE
 LEDSTATE:       DB      LED0ON ; Initially all off
+TASK1:
 ROTATE_LIGHTS:
         PUSH AF
         ; Set the state byte before sending to STATUSLEDS_PORT
