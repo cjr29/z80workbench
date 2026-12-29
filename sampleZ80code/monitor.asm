@@ -51,7 +51,7 @@ TCB_HL                          EQU 12
 TCB_IX                          EQU 14
 TCB_IY                          EQU 16
 TCB_STACK                       EQU 18
-TCB_STACK_TOP                   EQU 18
+TCB_STACK_TOP                   EQU TCB_STACK + TASK_STACK_SIZE
 
 ; ============================================================
 ; MONITOR ENTRY
@@ -82,7 +82,7 @@ DEFS 256-16
 ;************************************************************
 ; Monitor code starts here
 INPUTFLAG_TERMINAL: DB 0         ; 0: no input, non-zero: input
-INPUTFLAG_KEYPAD:   DB 0         ; 0: no input, non-zero: input
+
 INBUFFER_TERMINAL:  DEFS INBUFFER_TERMINAL_SIZE+1      ; 80 chars plus EOS for terminal input
 INBUFFER_KEYPAD:    DEFS INBUFFER_KEYPAD_SIZE+1        ; 20 chars plus EOS for keypad input
 INBUFFER_KEYPAD_CHAR_PTR: DW INBUFFER_KEYPAD    ; Points to next char in buffer
@@ -97,6 +97,25 @@ MAIN:
         LD A, INTERRUPT_VECTOR_TABLE_MSB
         LD I, A ; Set Interrupt Vector to MSB of the Interrupt Vector Table address
         IM 2    ; Set interrupt mode to 2
+        ; Before EI, every record belongs to the free-address FIFO.
+        LD IX,FREEDESC
+        LD HL,FREE_QUEUE
+        LD A,IQSIZE
+        CALL fq_init
+        LD DE,STRING_HEAP
+        LD B,IQSIZE
+SEED_POOL:
+        CALL fq_push_di
+        LD HL,RECORD_SIZE
+        ADD HL,DE
+        EX DE,HL
+        DJNZ SEED_POOL
+        XOR A
+        LD (KEYPAD_DROPS),A
+        LD (INBUFFER_KEYPAD),A
+        LD HL,INBUFFER_KEYPAD
+        LD (INBUFFER_KEYPAD_CHAR_PTR),HL
+
         ; Initialize input queue
         LD IX, IQDESC
         LD HL, INPUT_QUEUE
@@ -133,19 +152,25 @@ INIT_TASK1_FRAME:
 
 WAIT:
 TASK0:
-        NOP
-        DI    ; Own both buffers through flag test and reset
-        LD A, (INPUTFLAG_KEYPAD)
+        DI
+        ; Terminal still uses its original shared buffer and flag.
+        LD A,(INPUTFLAG_TERMINAL)
         OR A
-        CALL NZ, PROCESS_KEYPAD_LINE
-        LD A, (INPUTFLAG_TERMINAL)
-        OR A
-        CALL NZ, PROCESS_TERMINAL_LINE
-        ; Check if there is a Ready task in the queue and start it
-        ; CALL fq_pop_di
+        CALL NZ,PROCESS_TERMINAL_LINE
+        LD IX,IQDESC
+        CALL fq_pop_di
+        JR C,TASK0_IDLE
+        ; DE is ours until returned. The timer saves the task stack.
+        EI
+        CALL PROCESS_KEYPAD_LINE
+        LD IX,FREEDESC
+        CALL fq_push_task
+        JR WAIT
+TASK0_IDLE:
+        ; EI delays interrupt acceptance through HALT. No check/sleep gap.
         EI
         HALT
-        JP WAIT
+        JR WAIT
 ;************** End MAIN SYSTEM MONITOR loop ***************
 
 ;************************************************************
@@ -298,10 +323,6 @@ IHDLR_BUTTON:
 IHDLR_KEYPAD:
         DI
         PUSH AF
-        ; A second interrupt can arrive before WAIT takes ownership.
-        LD A,(INPUTFLAG_KEYPAD)
-        OR A
-        CALL NZ,PROCESS_KEYPAD_LINE
         IN A,(HEXKEYPAD_PORT)
         OR A
         JR Z,IHDLR_KEYPAD_DONE
@@ -314,8 +335,42 @@ IHDLR_KEYPAD:
 KEYPAD_COMPLETE:
         LD A,NEWLINE
         OUT (LCD_PORT),A
-        LD A,1
-        LD (INPUTFLAG_KEYPAD),A
+        PUSH BC
+        PUSH DE
+        PUSH HL
+        PUSH IX
+        LD IX,FREEDESC
+        CALL fq_pop_di
+        JR C,DROP_KEYPAD
+        PUSH DE                 ; retain record base while DE advances
+        LD A,HEXKEYPAD_PORT
+        LD (DE),A
+        INC DE
+        LD HL,INBUFFER_KEYPAD
+COPY_KEYPAD:
+        LD A,(HL)
+        LD (DE),A
+        INC HL
+        INC DE
+        OR A
+        JR NZ,COPY_KEYPAD       ; includes EOS, at most 21 bytes
+        POP DE
+        LD IX,IQDESC
+        CALL fq_push_di
+        JR NC,RESET_KEYPAD
+        LD IX,FREEDESC          ; defensive rollback on failed publication
+        CALL fq_push_di
+DROP_KEYPAD:
+        LD HL,KEYPAD_DROPS
+        INC (HL)                ; newest line dropped, modulo 256
+RESET_KEYPAD:
+        LD HL,INBUFFER_KEYPAD
+        LD (HL),EOS
+        LD (INBUFFER_KEYPAD_CHAR_PTR),HL
+        POP IX
+        POP HL
+        POP DE
+        POP BC
 IHDLR_KEYPAD_DONE:
         POP AF
         EI
@@ -370,7 +425,7 @@ TCB_TASK0:
 @HL:     DW 0
 @IX:     DW 0
 @IY:     DW 0
-@STACK:  DEFS 128,0
+@STACK:  DEFS TASK_STACK_SIZE,0
 @STACK_TOP:
 
 TCB_TASK1:
@@ -384,7 +439,7 @@ TCB_TASK1:
 @HL:     DW 0
 @IX:     DW 0
 @IY:     DW 0
-@STACK:  DEFS 128,0
+@STACK:  DEFS TASK_STACK_SIZE,0
 @STACK_TOP:
 
 ;************************************************************
@@ -522,30 +577,20 @@ KEYPAD_DONE:
         RET
 
 
-; !!!TO BE IMPLEMENTED!!!
 ;**************** Subroutine: PROCESS_KEYPAD_LINE *****************
-;*** Retrieves and tests keypad lines *********************
-;*** If prefixed by '*', treats as Command
-;*** Else, just echos the line to the terminal
-;**********************************************************
+; DE = private record, preserved for release. TASK0 only.
 PROCESS_KEYPAD_LINE:
-        ; Test for monitor command, if so, call monitor handler
-        ; otherwise no need to do anything
-        PUSH AF
-        PUSH HL
-        PUSH IX
-        LD IX,INBUFFER_KEYPAD
-        CALL PRINT_LINE             ; print to virtual terminal
-        CALL PRINT_LINE_LCD         ; print to CPU1 LCD
-        ; Reset buffer for next input line
-        LD HL,INBUFFER_KEYPAD
-        LD (INBUFFER_KEYPAD_CHAR_PTR),HL
-        LD (HL),0
-        XOR A
-        LD (INPUTFLAG_KEYPAD),A
+        PUSH DE
         POP IX
-        POP HL
-        POP AF
+        INC IX                  ; skip source byte
+        ; Serialize one bounded LCD replay with immediate ISR echo.
+        ; Never append old output to a newer partial line.
+        DI
+        LD A,(INBUFFER_KEYPAD)
+        OR A
+        CALL Z,PRINT_LINE_LCD
+        EI
+        CALL PRINT_LINE         ; timer may switch tasks during output
         RET
 
 ;**************** Subroutine: PRINT_LINE *******************
@@ -624,18 +669,6 @@ PRINT_CHAR_LCD:
         ;POP AF
         RET
 
-; !!!TO BE IMPLEMENTED!!!
-;**************** Subroutine: PUSH_INPUT *******************
-;*** Pushes address on input queue
-;*** IY = Address to be pushed
-;***********************************************************
-
-; !!!TO BE IMPLEMENTED!!!
-;**************** Subroutine: POP_INPUT ********************
-;*** Pops address off input queue
-;*** IY = returned address
-;***********************************************************
-
 ;**************** TASK1: ROTATE_LIGHTS ********************
 ;*** Maintains current LED status
 ;*** Shifts the ON LED one place left with carry on each call
@@ -693,28 +726,14 @@ KEYPAD_EVENT_MSG:               DB "Received keypad event.", 0
 KEYPAD_INVALID_CMD_MSG:         DB "Invalid command", 0
 TIMER_EVENT_MSG:                DB "Timer event.", 0
 
-; !!!TO BE IMPLEMENTED!!!
-;**************** Input Queue ******************************
-;*** Contains 2-byte pointers to the line in the Heap
-;*** Queue grows low to high
-;*** Subroutines manage pushing and popping
-;*** addresses from the queue
-;*** Limited to 10 lines (2-byte addresses)
-;***********************************************************
-IQPTR:          DW      INPUT_QUEUE     ; Initialized to point to input queue
-IQCNT:          DB      0               ; Count of items in queue
-IQDESC:         DEFS    6
-INPUT_QUEUE:    DEFS    2 * IQSIZE      ; limit to 10 addresses
-
-; !!!TO BE IMPLEMENTED!!!
-;**************** String Heap ******************************
-;*** All strings are terminated by EOS
-;*** Heap grows continuously
-;*** Strings are all 80 chars + EOS
-;*** Used for queuing input lines from terminal
-;*** The heap is sized to 10 items max
-;***********************************************************
-STRING_HEAP: DEFS (INBUFFER_TERMINAL_SIZE + 1) * IQSIZE
-
+; Ready and free queues hold record addresses, never copies of the text.
+IQDESC:         DEFS 6
+INPUT_QUEUE:    DEFS 2 * IQSIZE
+FREEDESC:       DEFS 6
+FREE_QUEUE:     DEFS 2 * IQSIZE
+KEYPAD_DROPS:   DB 0
+; Source port + space for a future terminal line and EOS.
+RECORD_SIZE     EQU 1 + INBUFFER_TERMINAL_SIZE + 1
+STRING_HEAP:    DEFS RECORD_SIZE * IQSIZE
 
 INCLUDE "fifo_reentrant.asm"

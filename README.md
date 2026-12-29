@@ -195,8 +195,10 @@ The port map changed in 3.0.4. Reassemble
 older guests with LCD 5, keypad 6 and external A/B 7/8. Vectors stay put.
 The monitor reads IN 06 in its 0A handler. It echoes accepted keys to
 the LCD and keeps up to 20 characters in guest RAM. Further characters
-are ignored until #. The guest ends the typed row on # and echoes the
-completed line once to the terminal and once more to the LCD.
+are ignored until #. The guest ends the typed row on #. TASK0 prints
+each queued line to the terminal and replays it on the LCD unless a new
+partial line already occupies the bottom row. While TASK1 is rotating the
+LEDs, completed lines wait for the timer to switch back to TASK0.
 
 - IN 06 reads one raw ASCII legend (0–9, A–D, * or #), or zero if empty.
   Each accepted press asserts vector 0A immediately. Reading clears the
@@ -215,6 +217,32 @@ completed line once to the terminal and once more to the LCD.
   continuously can retake the screen immediately.
 - In virtual mode use one command per key, for example `!!key 1`,
   `!!key 2`, then `!!key #`. Run the guest first. On CPU1 use the keypad.
+
+### Following one line through the monitor
+
+1. Before enabling interrupts, the guest puts ten addresses from
+   `STRING_HEAP` into the free FIFO. Each 82-byte record holds a source
+   port byte and 81 bytes for text including EOS, enough for a future
+   terminal line. Terminal input still uses its original flag and buffer.
+2. On # the masked keypad handler pops a free address with `fq_pop_di`,
+   writes source 6, copies up to 20 characters plus EOS, then publishes
+   the address to `IQDESC` with `fq_push_di`. It resets the typing buffer
+   even on failure. If publication fails, it returns the address first.
+3. TASK0 removes a ready address under DI. The task owns that record
+   across timer switches. Only the short LCD replay is masked to protect
+   immediate key echo. Terminal output can be preempted and other ISR
+   messages can interleave. TASK0 releases the address with `fq_push_task`
+   and checks again. On empty, EI followed by HALT closes the wakeup gap.
+
+If all ten records are busy, the newest completed line is dropped.
+`KEYPAD_DROPS` counts drops modulo 256 at guest address 0744h in this
+build. Check [monitor.map](sampleZ80code/monitor.map) after reassembly.
+An in-progress line being printed counts as one busy record.
+
+Rebuild from `sampleZ80code` using
+`z88dk-z80asm -b -l -m -o=monitor.bin monitor.asm && mv monitor.bin monitor.o`.
+Run `go test ./src -run TestKeypadPool -count=1` from the repository root
+to step the assembled image through queue exhaustion and timer switches.
 
 ### Keypad echo check
 
