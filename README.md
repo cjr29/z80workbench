@@ -14,6 +14,8 @@ Linux or Windows without wiring anything.
 
 [Try a program](#quickstart) · [Find a port](#guest-ports-and-interrupts) · [Build a panel](CPU1.md) · [Read the monitor](sampleZ80code/monitor.asm)
 
+[Build for the original M5Stack ATOM Lite](ATOM-LITE.md) (experimental serial firmware)
+
 ## Quickstart
 
 With Git and Go 1.27.3 installed, clone the public repository and run the supplied monitor.

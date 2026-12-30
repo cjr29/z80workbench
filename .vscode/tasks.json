@@ -121,6 +121,16 @@
 				"panel": "new"
 			},
 			"problemMatcher": []
+		},
+		{
+			"label": "Build for ATOM Lite",
+			"type": "shell",
+			"command": "tinygo build -target=esp32-mini32 -tags atomlite -size=short -o obj/z80workbench-atom-lite.bin .",
+			"options": {
+				"cwd": "${workspaceFolder}"
+			},
+			"group": "build",
+			"problemMatcher": []
 		}
 	]
 }

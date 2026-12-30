@@ -41,3 +41,4 @@ go.work.sum
 *.log
 
 /obj/z80workbench-tinygo-macos-arm64
+/obj/z80workbench-atom-lite.bin
