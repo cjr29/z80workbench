@@ -81,8 +81,14 @@ DEFS 256-16
 ;******************* MAIN MONITOR LOOP **********************
 ;************************************************************
 ; Monitor code starts here
-INPUTFLAG_TERMINAL: DB 0         ; 0: no input, non-zero: input
-
+; OUT 9: 1 = character RX, 3 = pause RX interrupts until space returns.
+TERM_CONTROL EQU 9
+RX_CAP EQU 32
+RX_DESC: DEFS 6
+RX_WORDS: DEFS 2 * RX_CAP
+BORROWED: DB 0
+TERM_LEN: DB 0
+TERM_BAD: DB 0
 INBUFFER_TERMINAL:  DEFS INBUFFER_TERMINAL_SIZE+1      ; 80 chars plus EOS for terminal input
 INBUFFER_KEYPAD:    DEFS INBUFFER_KEYPAD_SIZE+1        ; 20 chars plus EOS for keypad input
 INBUFFER_KEYPAD_CHAR_PTR: DW INBUFFER_KEYPAD    ; Points to next char in buffer
@@ -97,6 +103,19 @@ MAIN:
         LD A, INTERRUPT_VECTOR_TABLE_MSB
         LD I, A ; Set Interrupt Vector to MSB of the Interrupt Vector Table address
         IM 2    ; Set interrupt mode to 2
+        LD IX,RX_DESC
+        LD HL,RX_WORDS
+        LD A,RX_CAP
+        CALL fq_init
+        XOR A
+        LD (BORROWED),A
+        LD (TERM_LEN),A
+        LD (TERM_BAD),A
+        LD (INBUFFER_TERMINAL),A
+        LD A,1
+        OUT (TERM_CONTROL),A
+        CALL PROMPT
+
         ; Before EI, every record belongs to the free-address FIFO.
         LD IX,FREEDESC
         LD HL,FREE_QUEUE
@@ -153,10 +172,17 @@ INIT_TASK1_FRAME:
 WAIT:
 TASK0:
         DI
-        ; Terminal still uses its original shared buffer and flag.
-        LD A,(INPUTFLAG_TERMINAL)
-        OR A
-        CALL NZ,PROCESS_TERMINAL_LINE
+        ; Drain one word, then let the producer refill a paused FIFO.
+        LD IX,RX_DESC
+        CALL fq_pop_di
+        JR C,CHECK_KEYPAD
+        LD A,1
+        OUT (TERM_CONTROL),A
+        EI
+        LD A,E
+        CALL EDIT_CHAR
+        JR WAIT
+CHECK_KEYPAD:
         LD IX,IQDESC
         CALL fq_pop_di
         JR C,TASK0_IDLE
@@ -167,6 +193,12 @@ TASK0:
         CALL fq_push_task
         JR WAIT
 TASK0_IDLE:
+        LD A,(BORROWED)
+        OR A
+        JR Z,INPUT_SLEEP
+        CALL SWAP_CONTEXT       ; hand unused time back to TASK1
+        JR WAIT
+INPUT_SLEEP:
         ; EI delays interrupt acceptance through HALT. No check/sleep gap.
         EI
         HALT
@@ -182,7 +214,21 @@ TASK0_IDLE:
 ;***********************************************************
 ; Start Interrupt handler code
 IHDLR_TIMER:
-        ; IM2 has already pushed the interrupted PC.
+        PUSH AF
+        IN A,(TIMER_PORT)
+        ; A tick during borrowed time starts TASK0's normal slice.
+        LD A,(BORROWED)
+        OR A
+        JR Z,REGULAR_TICK
+        XOR A
+        LD (BORROWED),A
+        POP AF
+        EI
+        RETI
+REGULAR_TICK:
+        POP AF
+SWAP_CONTEXT:
+        ; IM2 or the cooperative CALL from TASK1 has pushed the PC.
         PUSH AF
         PUSH BC
         PUSH DE
@@ -200,7 +246,6 @@ IHDLR_TIMER:
         EXX
         EX AF,AF'
 
-        IN A,(TIMER_PORT)     ; acknowledge timer
         LD A,(CURRENT_TASK)
         OR A
         JR NZ,SWITCH_TO_0
@@ -213,7 +258,11 @@ SWITCH_TO_1:
         LD (TCB_TASK1+TCB_STATE),A
         LD A,1
         LD (CURRENT_TASK),A
+        LD A,(BORROWED)
+        XOR 1                   ; only a timer switch rotates the LED
         LD (LIGHT_DUE),A
+        XOR A
+        LD (BORROWED),A
         LD SP,(TCB_TASK1+TCB_SP)
         JR RESTORE_TASK
 
@@ -255,10 +304,20 @@ IHDLR_TERMINAL:
         DI
         PUSH AF
         PUSH IX
-        LD A,(INPUTFLAG_TERMINAL)
-        OR A
-        CALL NZ,PROCESS_TERMINAL_LINE
-        CALL READ_LINE_TERMINAL      ; Read the characters from the terminal
+        ; One byte per interrupt. Never wait for Return in an ISR.
+        PUSH DE
+        IN A,(TERMINAL_PORT)
+        LD E,A
+        LD D,0
+        LD IX,RX_DESC
+        CALL fq_push_di
+        LD A,(RX_DESC+3)
+        CP RX_CAP
+        JR NZ,RX_DONE
+        LD A,3
+        OUT (TERM_CONTROL),A
+RX_DONE:
+        POP DE
         POP IX
         POP AF
         EI
@@ -275,7 +334,7 @@ IHDLR_STATUSLEDS:
         IN A,(STATUSLEDS_PORT)
         PUSH IX
         LD IX, LED_STATUS_CHANGED_MSG
-        CALL PRINT_LINE
+        CALL NOTICE
         POP IX
         POP AF
         EI
@@ -292,7 +351,7 @@ IHDLR_SWITCHES:
         IN A,(SWITCHES_PORT)
         PUSH IX
         LD IX, SWITCH_EVENT_MSG
-        CALL PRINT_LINE
+        CALL NOTICE
         POP IX
         POP AF
         EI
@@ -309,7 +368,7 @@ IHDLR_BUTTON:
         IN A,(BUTTON_PORT)
         PUSH IX
         LD IX, BUTTON_EVENT_MSG
-        CALL PRINT_LINE
+        CALL NOTICE
         POP IX
         POP AF
         EI
@@ -387,7 +446,7 @@ IHDLR_EXTINTA:
         IN A,(EXTINTA_PORT)
         PUSH IX
         LD IX, INTA_RCVD_MSG
-        CALL PRINT_LINE
+        CALL NOTICE
         POP IX
         POP AF
         EI
@@ -404,7 +463,7 @@ IHDLR_EXTINTB:
         IN A,(EXTINTB_PORT)
         PUSH IX
         LD IX, INTB_RCVD_MSG
-        CALL PRINT_LINE
+        CALL NOTICE
         POP IX
         POP AF
         EI
@@ -467,78 +526,127 @@ TCT_T1:
 ;******************** SUPPORT ROUTINES **********************
 ;************************************************************
 
-;**************** Subroutine: READ_LINE ********************
-;*** Reads chars from terminal buffer into INBUFFER
-;*** Terminates string with EOS
-;*** Max line size is 80 chars
-;***********************************************************
-READ_LINE_TERMINAL:
-        PUSH AF
-        PUSH IX
-        PUSH BC
-        LD   IX, INBUFFER_TERMINAL
-        LD   B,0
+; Host normalizes CR, LF and CRLF to LF. CAN marks lost input.
+; TASK0 alone owns the editable text. The prompt takes columns 1 and 2.
+PROMPT:
+        LD A,'$'
+        OUT (TERMINAL_PORT),A
+        LD A,SPACE
+        OUT (TERMINAL_PORT),A
+        RET
 
-read_char_term:
-        IN   A,(TERMINAL_PORT)
-        CP   NEWLINE         ; LF?
-        JR   Z,got_lf        ; Don't store the LF
-
-        LD   (IX+0),A        ; Store character
-        INC  IX              ; Advance write pointer
-        INC  B               ; Increase character count
-
-        LD   A,B
-        CP   INBUFFER_TERMINAL_SIZE
-        JR   Z,buffer_full
-        JR   read_char_term
-
-got_lf:
-        LD   (IX+0),EOS     ; Terminate string with EOS
-        JR   done_read_line_term
-
-buffer_full:
-        IN A,(TERMINAL_PORT)
+EDIT_CHAR:
         CP NEWLINE
-        JR NZ,buffer_full
-        LD (IX+0),EOS
+        JR Z,END_COMMAND
+        LD B,A
+        LD A,(TERM_BAD)
+        OR A
+        RET NZ
+        LD A,B
+        CP 8
+        JR Z,ERASE_CHAR
+        CP 127
+        JR Z,ERASE_CHAR
+        CP SPACE
+        JR C,BAD_COMMAND
+        JR STORE_CHAR
+BAD_COMMAND:
+        LD A,1
+        LD (TERM_BAD),A
+        RET
+STORE_CHAR:
+        LD A,(TERM_LEN)
+        CP INBUFFER_TERMINAL_SIZE
+        JR NC,BAD_COMMAND
+        LD E,A
+        LD D,0
+        LD HL,INBUFFER_TERMINAL
+        ADD HL,DE
+        LD (HL),B
+        INC HL
+        LD (HL),EOS
+        INC A
+        LD (TERM_LEN),A
+        CP 79                 ; wrap before the first continuation byte
+        CALL Z,LINE_FEED
+        LD A,B
+        OUT (TERMINAL_PORT),A
+        RET
 
-done_read_line_term:
-        LD A, 0x01
-        LD (INPUTFLAG_TERMINAL), A      ; Set flag we have data
-        POP BC
-        POP IX
-        POP AF
-        RET                  ; INBUFFER contains string terminated by EOS
+ERASE_CHAR:
+        LD A,(TERM_LEN)
+        OR A
+        RET Z
+        DEC A
+        LD (TERM_LEN),A
+        LD E,A
+        LD D,0
+        LD HL,INBUFFER_TERMINAL
+        ADD HL,DE
+        LD (HL),EOS
+        CP 78
+        JR Z,REDRAW
+        LD A,8
+        OUT (TERMINAL_PORT),A
+        LD A,SPACE
+        OUT (TERMINAL_PORT),A
+        LD A,8
+        OUT (TERMINAL_PORT),A
+        RET
 
-; !!!TO BE IMPLEMENTED!!!
-;**************** Subroutine: PROCESS_TERMINAL_LINE *****************
-;*** Retrieves and tests terminal lines *********************
-;*** If prefixed by '*', treats as Command
-;*** Else, just echos the line to the terminal
-;**********************************************************
+END_COMMAND:
+        CALL LINE_FEED
+        LD A,(TERM_BAD)
+        OR A
+        JR Z,PROCESS_TERMINAL_LINE
+        LD IX,REJECT_MSG
+        CALL PRINT_LINE
+        JR CLEAR_COMMAND
 PROCESS_TERMINAL_LINE:
-        ; Test for monitor command, if so, call monitor handler
-        ; otherwise no need to do anything
-        PUSH AF
-        PUSH IX
-        PUSH BC
-        LD IX, INBUFFER_TERMINAL
-        LD A, (IX+0) ; Get first character from input buffer
-        ; Check for command (TBD)
-        ; Consider implementing a jump table with RST p instructions
-        ; to vector to a Command service routine
-        ; Just echo for now !!!!!!!!!!!
-
-PROCESS_TERMINAL_LINE_DONE:
-        LD IX, INBUFFER_TERMINAL
-        CALL PRINT_LINE             ; print to virtual terminal
+        ; Command dispatch belongs here. Text is EOS-terminated, already echoed.
+CLEAR_COMMAND:
         XOR A
-        LD (INPUTFLAG_TERMINAL),A
-        POP BC
-        POP IX
+        LD (TERM_LEN),A
+        LD (TERM_BAD),A
+        LD (INBUFFER_TERMINAL),A
+        JP PROMPT
+LINE_FEED:
+        LD A,NEWLINE
+        OUT (TERMINAL_PORT),A
+        RET
+; Restore the unfinished input after asynchronous status or keypad output.
+NOTICE:
+        PUSH AF
+        PUSH HL
+        CALL LINE_FEED
+        CALL PRINT_LINE
+        CALL REPRINT
+        POP HL
         POP AF
         RET
+REDRAW:
+        ; Dumb terminals cannot backspace across a hard line break.
+        CALL LINE_FEED
+REPRINT:
+        CALL PROMPT
+        LD HL,INBUFFER_TERMINAL
+        PUSH BC
+        LD B,78
+REDRAW_NEXT:
+        LD A,(HL)
+        OR A
+        JR Z,REDRAW_DONE
+        OUT (TERMINAL_PORT),A
+        INC HL
+        DJNZ REDRAW_NEXT
+        LD A,(HL)
+        OR A
+        CALL NZ,LINE_FEED
+        JR REDRAW_NEXT
+REDRAW_DONE:
+        POP BC
+        RET
+REJECT_MSG: DB "Line rejected",0
 
 ;**************** Subroutine: APPEND_KEYPAD_CHAR ***************
 ; A: Input - character to append
@@ -590,7 +698,7 @@ PROCESS_KEYPAD_LINE:
         OR A
         CALL Z,PRINT_LINE_LCD
         EI
-        CALL PRINT_LINE         ; timer may switch tasks during output
+        CALL NOTICE             ; timer may switch tasks during output
         RET
 
 ;**************** Subroutine: PRINT_LINE *******************
@@ -693,6 +801,15 @@ TASK1:
         JR TASK1
 
 TASK1_IDLE:
+        ; Yield directly to TASK0 without acknowledging a timer tick.
+        LD A,(RX_DESC+3)
+        OR A
+        JR Z,LIGHT_SLEEP
+        LD A,1
+        LD (BORROWED),A
+        CALL SWAP_CONTEXT
+        JR TASK1
+LIGHT_SLEEP:
         EI
         HALT
         JR TASK1

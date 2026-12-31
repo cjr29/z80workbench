@@ -55,7 +55,7 @@ func TestMonitorIM2(t *testing.T) {
 			break
 		}
 	}
-	if !bytes.Equal(vectors, []byte{0, 2, 4, 6, 8, 10, 12, 14}) || !cpu.Halted || cpu.SP != monitorSymbols(t)["TCB_TASK1@STACK_TOP"] || !cpu.IFF1 || interruptController.HasPendingInterrupt() {
+	if !bytes.Equal(vectors, []byte{0, 2, 2, 2, 2, 2, 2, 4, 6, 8, 10, 12, 14}) || !cpu.Halted || cpu.SP != monitorSymbols(t)["TCB_TASK1@STACK_TOP"] || !cpu.IFF1 || interruptController.HasPendingInterrupt() {
 		t.Fatalf("entries=%d first vectors=%x PC=%04x SP=%04x output=%q", len(vectors), vectors[:min(12, len(vectors))], cpu.PC, cpu.SP, output.String())
 	}
 	// Switch back from TASK1 after checking the eight original vectors.
@@ -71,7 +71,7 @@ func TestMonitorIM2(t *testing.T) {
 		t.Fatal("TASK0 failed to resume")
 	}
 	checkMonitorLCD(t)
-	want := "Status LEDs have changed.\nDetected a switch state change.\nDetected a button state change.\nExternal interrupt A received.\nExternal interrupt B received.\nHello\n"
+	want := "$ \nStatus LEDs have changed.\n$ \nDetected a switch state change.\n$ \nDetected a button state change.\n$ \nExternal interrupt A received.\n$ \nExternal interrupt B received.\n$ Hello\n$ "
 	if output.String() != want || leds.LogicalState() != 2 {
 		t.Fatal(output.String(), leds.LogicalState())
 	}
@@ -84,7 +84,7 @@ func TestMonitorIM2(t *testing.T) {
 			break
 		}
 	}
-	if !(cpu.Halted && cpu.IFF1) || output.String() != want+"Detected a button state change.\n" {
+	if !(cpu.Halted && cpu.IFF1) || output.String() != want+"\nDetected a button state change.\n$ " {
 		t.Fatal(output.String())
 	}
 }

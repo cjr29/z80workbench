@@ -210,12 +210,50 @@ func run() (result error) {
 		uifunctions.SetRunControlsEnabled(buttons, true)
 		app.SetFocus(buttons.GetButton(0))
 	}
+	// Reserve !! for the host. Hold a possible initial ! in the field
+	// until the second key disambiguates a command from guest text.
+	terminalInput.SetInputCapture(func(e *tcell.EventKey) *tcell.EventKey {
+		if !terminalDevice.CharacterMode() {
+			return e
+		}
+		text := terminalInput.GetText()
+		if strings.HasPrefix(text, "!!") {
+			return e
+		}
+		if text == "!" {
+			if e.Key() == tcell.KeyRune && e.Rune() == '!' || e.Key() == tcell.KeyBackspace || e.Key() == tcell.KeyBackspace2 {
+				return e
+			}
+			terminalInput.SetText("")
+			terminalDevice.Key('!')
+		} else if text != "" {
+			return e
+		}
+		switch e.Key() {
+		case tcell.KeyRune:
+			if e.Rune() == '!' && text == "" {
+				return e
+			}
+			if e.Rune() >= 32 && e.Rune() < 127 {
+				terminalDevice.Key(byte(e.Rune()))
+			}
+		case tcell.KeyEnter:
+			terminalDevice.Key('\n')
+		case tcell.KeyBackspace, tcell.KeyBackspace2, tcell.KeyDelete:
+			terminalDevice.Key(8)
+		default:
+			return e
+		}
+		return nil
+	})
 	terminalInput.SetDoneFunc(func(key tcell.Key) {
 		if key != tcell.KeyEnter {
 			return
 		}
 		inputLine := terminalInput.GetText()
-		terminalOutput.WriteInputLine(inputLine)
+		if !terminalDevice.CharacterMode() || strings.HasPrefix(inputLine, "!!") {
+			terminalOutput.WriteInputLine(inputLine)
+		}
 		terminalInput.SetText("")
 		// Check for special commands
 		command := strings.TrimSpace(inputLine)
@@ -244,6 +282,8 @@ func run() (result error) {
 			if running.Load() {
 				pauseRun()
 			}
+			terminalDevice.Reset()
+			terminalInput.SetText("")
 			uifunctions.ResetCPU(cpu, app, status, processorMemory, mem, stack, registers, displayAddress, stackStartAddress, pcAddressInput)
 		case "!!step":
 			if running.Load() {
@@ -395,6 +435,8 @@ func run() (result error) {
 			}
 			processorMemory.Clear()
 			program = loadedProgram
+			terminalDevice.Reset()
+			terminalInput.SetText("")
 			cpu.Reset()
 			registers.Clear()
 			mem.Clear()
@@ -622,6 +664,8 @@ func run() (result error) {
 			if running.Load() {
 				return
 			}
+			terminalDevice.Reset()
+			terminalInput.SetText("")
 			uifunctions.ResetCPU(cpu, app, status, processorMemory, mem, stack, registers, displayAddress, stackStartAddress, pcAddressInput)
 		}).
 		AddButton("Exit", func() {

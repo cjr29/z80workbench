@@ -2,6 +2,8 @@
 // One loop owns all state. Poll receives monotonic milliseconds.
 package atom
 
+import "github.com/cjr29/z80workbench/internal/serialrx"
+
 const MaxLine = 80
 
 type frame struct {
@@ -10,6 +12,7 @@ type frame struct {
 }
 
 type Bus struct {
+	rx                         serialrx.FIFO
 	TX                         func(byte)
 	LED                        byte
 	interval                   byte
@@ -43,11 +46,28 @@ func (b *Bus) Poll(ms int64, down bool) {
 }
 
 // Corrupt input cannot be repaired. Discard through the next delimiter.
-func (b *Bus) Lost() { b.discard = true; b.cr = false; b.line.n = 0 }
+func (b *Bus) Lost() {
+	if b.rx.Enabled {
+		b.rx.Lost()
+		return
+	}
+	b.discard = true
+	b.cr = false
+	b.line.n = 0
+}
 
 // Receive returns false on the first rejected byte or a dropped frame.
-// Publish only complete frames so the guest's synchronous IN loop sees LF.
+// Legacy mode publishes complete frames. Character mode queues individual bytes.
 func (b *Bus) Receive(c byte) bool {
+	if b.rx.Enabled {
+		skip := b.cr && c == 10
+		b.cr = false
+		if skip {
+			return true
+		}
+		b.rx.Receive(c)
+		return true
+	}
 	skip := b.cr && c == '\n'
 	b.cr = c == '\r'
 	if skip {
@@ -85,12 +105,13 @@ func (b *Bus) Receive(c byte) bool {
 	return true
 }
 
-func (b *Bus) Pending() bool { return b.tick || b.count != 0 || b.button }
+func (b *Bus) terminalIRQ() bool { return !b.rx.Paused && (b.count != 0 || b.rx.Available()) }
+func (b *Bus) Pending() bool     { return b.tick || b.terminalIRQ() || b.button }
 func (b *Bus) GetInterruptVector() byte {
 	if b.tick {
 		return 0
 	}
-	if b.count != 0 {
+	if b.terminalIRQ() {
 		return 2
 	}
 	if b.button {
@@ -106,7 +127,7 @@ func (b *Bus) In(port uint16) byte {
 		return b.interval
 	case 1:
 		if b.count == 0 {
-			return 0
+			return b.rx.Read()
 		}
 		f := &b.ready[b.head]
 		c := f.data[b.pos]
@@ -132,6 +153,21 @@ func (b *Bus) Out(port uint16, v byte) {
 	case 0:
 		b.interval = v
 		b.next = b.now + int64(v)*10
+	case 9:
+		// UART bytes may arrive while the guest is still booting. Drain
+		// published legacy frames first, then the unfinished edit line.
+		starting := !b.rx.Enabled && v == 1
+		b.rx.Control(v)
+		if starting {
+			for _, c := range b.line.data[:b.line.n] {
+				b.rx.Receive(c)
+			}
+			if b.discard {
+				b.rx.Lost()
+			}
+			b.line.n = 0
+			b.discard = false
+		}
 	case 1:
 		b.TX(v)
 	case 2:

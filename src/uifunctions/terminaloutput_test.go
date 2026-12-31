@@ -48,3 +48,15 @@ func TestLargeBurst(t *testing.T) {
 		t.Fatal("incomplete burst or repeated scroll")
 	}
 }
+
+func TestTerminalEraseAcrossFlush(t *testing.T) {
+	v := tview.NewTextView()
+	w := NewTerminalOutputWriter(v)
+	for _, c := range []byte("$ ax\b \bb") {
+		w.WriteCharacter(c)
+		w.Flush()
+	}
+	if v.GetText(false) != "$ ab" {
+		t.Fatal(v.GetText(false))
+	}
+}

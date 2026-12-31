@@ -82,18 +82,20 @@ func TestRunWakeAndStop(t *testing.T) {
 	panelInputs.ExternalA.Request()
 	panelInputs.ExternalB.Request()
 	mu.Unlock()
-	wait(func() bool { return cpu.Halted && !interruptController.HasPendingInterrupt() })
-	// The first timer selected TASK1. Resume TASK0 to drain terminal input.
+	wait(func() bool {
+		return cpu.Halted && !interruptController.HasPendingInterrupt() && bytes.HasSuffix(out.Bytes(), []byte("Hello\n$ "))
+	})
+	// The first timer selected TASK1. Input must already have echoed before the next tick.
 	timerServiceInstance.source.Request()
 	wait(func() bool {
-		return cpu.Halted && !interruptController.HasPendingInterrupt() && bytes.HasSuffix(out.Bytes(), []byte("Hello\n"))
+		return cpu.Halted && !interruptController.HasPendingInterrupt() && bytes.HasSuffix(out.Bytes(), []byte("Hello\n$ "))
 	})
 	mu.Lock()
 	got := out.String()
 	out.Reset()
 	mu.Unlock()
 	checkMonitorLCD(t)
-	if got != "Status LEDs have changed.\nDetected a switch state change.\nDetected a button state change.\nExternal interrupt A received.\nExternal interrupt B received.\nHello\n" {
+	if got != "$ \nStatus LEDs have changed.\n$ \nDetected a switch state change.\n$ \nDetected a button state change.\n$ \nExternal interrupt A received.\n$ \nExternal interrupt B received.\n$ Hello\n$ " {
 		stop()
 		t.Fatalf("interrupt output %q", got)
 	}

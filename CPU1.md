@@ -91,6 +91,7 @@ condition. The current guest ports do not provide arbitrary I²C transactions.
 |---|---|---|---|---|
 | Timer | 0x00 | 0 | Simulated | Interval in 10 ms units |
 | QWERTY terminal | 0x02 | 1 | Simulated | One byte, clear when empty |
+| Terminal control | — | 9 | Simulated | OUT 0 legacy, 1 character RX, 3 pause RX interrupts |
 | Status LEDs × 8 | 0x04 | 2 | GPIO17, MCP INTA | Logical on bits, clear on successful read |
 | Switches × 8 | 0x06 | 3 | GPIO27, MCP INTB | Logical closed bits, clear on successful read |
 | Pushbutton | 0x08 | 4 | GPIO25 | Debounced level |
@@ -208,8 +209,8 @@ See [guest LCD output](README.md#guest-lcd-and-keypad) for OUT 05 and statistics
 ### Monitor interrupt check
 
 On CPU1 run `~/panel-test/z80workbench -hardware cpu1 -program ~/panel-test/monitor.o`,
-then enter `!!run`. MAIN checks the two line-ready flags between interrupts. Timer ticks
-are acknowledged silently by IN 00. Submit a line for terminal echo
+then enter `!!run`. TASK0 drains the terminal and keypad FIFOs. Timer ticks
+are acknowledged silently by IN 00. Press F2 and verify each character echoes before Return, then look for the next `$ ` prompt
 (IN 01). A genuine GPIO17 assertion alone reports status LEDs (IN 02).
 Flip a switch (IN 03), press the button (IN 04) and tap a keypad key
 (IN 06). The switch and button report in the terminal. The keypad ISR

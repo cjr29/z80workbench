@@ -20,11 +20,11 @@ Go includes that file only when all three build tags match. TinyGo supplies
 The regular builds still use `./src`. The [guest bus](internal/atom/bus.go)
 has no hardware imports, so `go test ./internal/atom -v` runs on a Mac.
 
-TinyGo 0.45.0 with Go 1.27.5 produced a 207,768-byte ESP32 image.
+TinyGo 0.45.0 with Go 1.27.5 produced a 208,568-byte ESP32 image.
 The esp32-mini32 target inherits esp32-coreboard-v2 and esp32, using
 the original Xtensa core and flash XIP. The image header selects DIO,
 80 MHz and a 2 MB flash setting within the module's 4 MB. Verify boot on
-the actual board. TinyGo reported 115,028 bytes flash sections and 76,500
+the actual board. TinyGo reported 116,468 bytes flash sections and 76,500
 bytes static RAM including 64 KiB guest RAM. The linker leaves 120,096
 bytes of the 192 KiB main DRAM region for heap and task stacks before
 runtime allocation. This does not measure peak memory usage.
@@ -46,8 +46,8 @@ runtime allocation. This does not measure peak memory usage.
    text expect `Z80Workbench ATOM Lite`. UART0 uses TX GPIO1 and RX GPIO3
    via the USB serial bridge. The Mac supplies terminal input.
 4. The embedded [monitor.o](sampleZ80code/monitor.o) starts at PC 0.
-   No `!!run` is needed. Type Hello and press Return. Expect one echoed
-   line when TASK0 runs. Try a blank line, 80 characters and 81 characters.
+   No `!!run` is needed. Wait for `$ `, type Hello slowly and watch each key
+   appear before Return. Press Return for a fresh prompt without a second echo. Try a blank line, 80 characters and 81 characters.
    The last should report `Line rejected`. Test the next valid line too.
 5. Confirm TASK1 changes the pixel about once a second. Press and hold the
    button. Expect one `Detected a button state change.` message, then
@@ -61,17 +61,20 @@ A wall-clock poll continues during HALT. The radio stays off.
 | Port | IM 2 | Behavior |
 |---|---|---|
 | 0 | 00 | 500 ms initially. OUT sets units of 10 ms, zero stops future ticks. IN reads interval and acknowledges. Late ticks coalesce. |
-| 1 | 02 | IN drains a complete line through LF. OUT sends serial text, expanding LF to CRLF. |
+| 1 | 02 | IN reads one byte. OUT sends serial text, expanding LF to CRLF. |
+| 9 | none | OUT 0 legacy, 1 character mode, 3 pause terminal interrupts. |
 | 2 | none | Active-low OUT, logical IN. Writes never create interrupts. |
 | 4 | 08 | Active-low GPIO39 with board pull-up. A 25 ms stable press requests service. IN reads current pressed level (1/0) and acknowledges. |
 | 3, 5–8 | none | No switches, LCD, keypad or external IRQs. Reads return zero and writes are ignored. |
 
-The monitor reads until LF inside its ISR. To prevent it from waiting there,
-the bus edits one printable ASCII line and publishes only complete frames.
-CR, LF and CRLF terminate a line. Backspace and DEL erase one character.
-Two completed lines can wait. A third is rejected if both slots are still
-occupied. Invalid or oversized input discards the entire line through Enter.
-On hardware RX errors press Enter to resynchronize and retype the line.
+The [monitor selects character mode](README.md#follow-a-keystroke-through-the-monitor).
+Older programs still start in line mode. Use `screen /dev/cu.YOUR_PORT 115200`
+as an alternative to Termius. Keep local echo off. CR, LF and CRLF submit
+once. Backspace and DEL edit in the guest. Test a blank Return, 78 characters
+plus one more to force a wrap, and Backspace across that boundary.
+The earlier line-mode firmware booted on an ESP32-WROOM-32 DevKit. Its
+unconnected GPIO39 can float and report spurious button presses. This build
+still needs a physical retest. On hardware RX errors press Enter to resynchronize and retype the line.
 Pace input, especially pasted text, since there is no flow control.
 
 The lowest lit bit selects red, orange, yellow, green, cyan, blue, magenta

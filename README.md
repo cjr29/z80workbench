@@ -129,11 +129,12 @@ There is no automatic detection or fallback.
 
 Use the **Load at** field on the main screen to view or change the address for future program loads (default `0000`). Changing it does not move the program currently in memory. The **Display at** field changes the address shown in the memory view and remains independent of the program load address. The **Stack at** field changes the stack start address (i.e., bottom of stack) and updates the stack pointer (top of stack). The **PC** field sets the program counter immediately. The memory and stack panes are scrollable and will shrink and expand as you resize the main window. Use the **Load Program** button to load a raw Z80 binary from a file on the host at the selected program load address. A binary can also be loaded at startup with `-program <path>`. Relative paths start in the working directory.
 
-I chose line input for the keyboard so a Z80 program can read a submitted
-line without handling each keystroke as I type it. Enter sends the line
-and LF, even for an empty line. Ordinary text including a leading `#`
-goes to the guest. Recognized lowercase directives stay on the host.
-The keypad has its own single-byte register.
+Older guests start in line mode. Enter sends the line and LF, even when
+empty. The supplied monitor selects character input. After `!!run`, press
+F2, look for `$ ` in the terminal output and type. The **guest** echoes
+each key. The desktop field holds a possible first `!` until the next key
+so that `!!` directives still work. The keypad has its own register.
+Use this branch's executable with its monitor. Older hosts lack port 9.
 
 | Directive | Action |
 |---|---|
@@ -162,6 +163,7 @@ The guest sees these ports in both modes. BCM numbers describe my panel.
 |---|---|---|---|---|
 | Timer | 0x00 | 0 | Simulated | Interval in 10 ms units |
 | QWERTY terminal | 0x02 | 1 | Simulated | One byte, clear when empty |
+| Terminal control | — | 9 | Simulated | OUT 0 legacy, 1 character RX, 3 pause RX interrupts |
 | Status LEDs × 8 | 0x04 | 2 | GPIO17, MCP INTA | Logical on bits, clear on successful read |
 | Switches × 8 | 0x06 | 3 | GPIO27, MCP INTB | Logical closed bits, clear on successful read |
 | Pushbutton | 0x08 | 4 | GPIO25 | Debounced level |
@@ -178,7 +180,7 @@ are read-only. Install handlers for all active vectors before enabling INT.
 The sample monitor installs all eight IM 2 words at 0100–010F. Each
 handler reads its own port before EI / RETI. A vector fetch or RETI alone
 leaves a pending source asserted and can starve lower priorities.
-The timer handler reads port 0 silently. Terminal input echoes through LF and
+The timer handler reads port 0 silently. The terminal ISR reads one byte and
 the keypad consumes one latched key per interrupt.
 
 OUT 02 uses raw active-low bits, so FE lights LED 0 and IN 02 reads 01.
@@ -191,6 +193,36 @@ The timer starts at 500 ms. OUT 00 sets the interval in 10 ms units.
 Writing 5 selects 50 ms. Writing zero stops future ticks. IN 00 clears
 an outstanding request. OUT 01 writes a terminal character.
 
+## Follow a keystroke through the monitor
+
+1. Reset starts the host in line mode so older guests can still read
+   through LF in one interrupt. In [monitor.asm](sampleZ80code/monitor.asm),
+   MAIN writes 1 to port 9. Now one byte is enough to assert vector 02h.
+   Port 1 still reads and writes data. Writing 0 to port 9 discards pending
+   character input and restores legacy mode.
+2. IHDLR_TERMINAL reads one byte, pushes it into a 32-word guest FIFO
+   with interrupts masked and returns. When full, it writes 3 to port 9
+   to pause only terminal interrupts. TASK0 writes 1 after popping a word.
+   This prevents a continuously asserted interrupt from starving the consumer.
+3. TASK0 handles editing. When TASK1 would otherwise HALT with input waiting,
+   it lends TASK0 the CPU using the timer's stack-switch code. TASK0 returns
+   the borrowed time when idle. A real tick during the loan starts TASK0's
+   normal slice. No polling task or faster timer is needed.
+4. EDIT_CHAR echoes printable ASCII to port 1, handles BS and DEL and
+   maintains an EOS-terminated line. CR, LF and CRLF produce one LF each.
+   Return runs PROCESS_TERMINAL_LINE and displays another prompt. That label
+   is the place to add commands. There is no command interpreter yet.
+
+The prompt occupies two columns. A hard line break precedes input byte 79
+without submitting the line. Backspacing across it redraws the prompt and
+text on a fresh row. A command can hold 80 bytes independent of wrapping.
+Byte 81 invalidates the line through Enter, which prints `Line rejected`.
+The host RX ring reserves two of 256 slots for CAN and LF to cancel a line
+on invalid serial data or overrun. Under sustained overload it drops input
+through a delimiter with space for that cancellation. Pace large pastes.
+Guest notices redraw the prompt and unfinished text. Desktop diagnostics
+share the same output pane and can move the visible cursor.
+
 ## Guest LCD and keypad
 
 The port map changed in 3.0.4. Reassemble
@@ -200,7 +232,7 @@ the LCD and keeps up to 20 characters in guest RAM. Further characters
 are ignored until #. The guest ends the typed row on #. TASK0 prints
 each queued line to the terminal and replays it on the LCD unless a new
 partial line already occupies the bottom row. While TASK1 is rotating the
-LEDs, completed lines wait for the timer to switch back to TASK0.
+LEDs, completed lines wait until TASK0 next runs.
 
 - IN 06 reads one raw ASCII legend (0–9, A–D, * or #), or zero if empty.
   Each accepted press asserts vector 0A immediately. Reading clears the
@@ -225,7 +257,7 @@ LEDs, completed lines wait for the timer to switch back to TASK0.
 1. Before enabling interrupts, the guest puts ten addresses from
    `STRING_HEAP` into the free FIFO. Each 82-byte record holds a source
    port byte and 81 bytes for text including EOS, enough for a future
-   terminal line. Terminal input still uses its original flag and buffer.
+   terminal line. Terminal editing uses a separate buffer.
 2. On # the masked keypad handler pops a free address with `fq_pop_di`,
    writes source 6, copies up to 20 characters plus EOS, then publishes
    the address to `IQDESC` with `fq_push_di`. It resets the typing buffer
@@ -237,7 +269,7 @@ LEDs, completed lines wait for the timer to switch back to TASK0.
    and checks again. On empty, EI followed by HALT closes the wakeup gap.
 
 If all ten records are busy, the newest completed line is dropped.
-`KEYPAD_DROPS` counts drops modulo 256 at guest address 0744h in this
+`KEYPAD_DROPS` counts drops modulo 256 at guest address 0872h in this
 build. Check [monitor.map](sampleZ80code/monitor.map) after reassembly.
 An in-progress line being printed counts as one busy record.
 

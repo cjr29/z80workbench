@@ -117,6 +117,16 @@ func (w *TerminalOutputWriter) WriteCharacter(character uint8) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
+	if character == 8 {
+		w.flushLocked()
+		text := w.status.GetText(false)
+		if len(text) > 0 && text[len(text)-1] != '\n' {
+			w.status.SetText(text[:len(text)-1])
+		}
+		w.previousWasCarriageReturn = false
+		w.scrollPending.Store(true)
+		return
+	}
 	if character == '\n' && w.previousWasCarriageReturn {
 		w.previousWasCarriageReturn = false
 		return

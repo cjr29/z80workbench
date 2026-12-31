@@ -133,11 +133,11 @@ func TestMonitor(t *testing.T) {
 		}
 		t.Fatalf("stuck PC=%04x output %q", c.PC, out.String())
 	}
+	b.Receive('A') // typed during boot
 	idle(0, false)
-	b.Receive('A')
 	idle(1, false)
-	if out.Len() != 0 {
-		t.Fatal("early echo")
+	if out.String() != "$ A" {
+		t.Fatal(out.String())
 	}
 	b.Receive('\r')
 	idle(2, false)
@@ -149,7 +149,8 @@ func TestMonitor(t *testing.T) {
 		b.Receive(v)
 	}
 	idle(4, false)
-	if out.String() != "A\n\n"+full+"\n" {
+	wrapped := full[:78] + "\n" + full[78:]
+	if out.String() != "$ A\n$ \n$ "+wrapped+"\n$ "+wrapped+"\nLine rejected\n$ " {
 		t.Fatal(out.String())
 	}
 	idle(500, false)
@@ -159,9 +160,12 @@ func TestMonitor(t *testing.T) {
 	b.Receive('B')
 	b.Receive('\n')
 	idle(510, true)
+	if !strings.HasSuffix(out.String(), "$ B\n$ ") {
+		t.Fatal("waited for timer", out.String())
+	}
 	idle(535, true)
 	idle(1000, true)
-	if !strings.HasSuffix(out.String(), "Detected a button state change.\nB\n") {
+	if !strings.HasSuffix(out.String(), "Detected a button state change.\n$ ") {
 		t.Fatal(out.String())
 	}
 	idle(1500, true)

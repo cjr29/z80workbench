@@ -39,7 +39,7 @@ func TestGuestLines(t *testing.T) {
 	}
 	expect := func(a, b, c, term string) {
 		r, g, _ := panelInputs.LCD.Snapshot()
-		if !g || strings.TrimSpace(r[1]) != a || strings.TrimSpace(r[2]) != b || strings.TrimSpace(r[3]) != c || out.String() != term || interruptController.HasPendingInterrupt() {
+		if !g || strings.TrimSpace(r[1]) != a || strings.TrimSpace(r[2]) != b || strings.TrimSpace(r[3]) != c || out.String() != "$ "+term || interruptController.HasPendingInterrupt() {
 			t.Fatalf("pc=%04x sp=%04x LCD=%q term=%q pending=%v", cpu.PC, cpu.SP, r, out.String()[:min(80, out.Len())], interruptController.HasPendingInterrupt())
 		}
 	}
@@ -48,23 +48,23 @@ func TestGuestLines(t *testing.T) {
 	key('2')
 	expect("", "", "12", "")
 	key('#')
-	expect("12", "12", "", "12\n")
+	expect("12", "12", "", "\n12\n$ ")
 	full := "12345678901234567890"
 	for _, c := range full + "A" {
 		key(byte(c))
 	}
-	expect("12", "12", full, "12\n")
+	expect("12", "12", full, "\n12\n$ ")
 	key('#')
-	want := "12\n" + full + "\n"
+	want := "\n12\n$ " + "\n" + full + "\n$ "
 	expect(full, full, "", want)
 	key('#')
-	expect("", "", "", want+"\n")
+	expect("", "", "", want+"\n\n$ ")
 	key('D')
 	key('#')
-	expect("D", "D", "", want+"\nD\n")
+	expect("D", "D", "", want+"\n\n$ \nD\n$ ")
 	terminalDevice.QueueLine("Hello")
 	run()
-	expect("D", "D", "", want+"\nD\nHello\n")
+	expect("D", "D", "", want+"\n\n$ \nD\n$ Hello\n$ ")
 
 	// Latch the next key while the guest is printing the previous line.
 	injected := false
@@ -79,7 +79,7 @@ func TestGuestLines(t *testing.T) {
 	})
 	key('A')
 	key('#')
-	expect("A", "A", "B", want+"\nD\nHello\nA\n")
+	expect("A", "A", "B", want+"\n\n$ \nD\n$ Hello\n$ \nA\n$ ")
 	key('#')
-	expect("B", "B", "", want+"\nD\nHello\nA\nB\n")
+	expect("B", "B", "", want+"\n\n$ \nD\n$ Hello\n$ \nA\n$ \nB\n$ ")
 }
