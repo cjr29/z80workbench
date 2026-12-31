@@ -113,7 +113,7 @@ func TestKeypadPool(t *testing.T) {
 		}
 		tick(0)
 		check(0, 0)
-		if out.String() != "0\n1\n2\n3\n4\n5\n6\n7\n8\n9\n" {
+		if out.String() != "\n0\n$ \n1\n$ \n2\n$ \n3\n$ \n4\n$ \n5\n$ \n6\n$ \n7\n$ \n8\n$ \n9\n$ " {
 			t.Fatal(out.String())
 		}
 	}
@@ -123,10 +123,10 @@ func TestKeypadPool(t *testing.T) {
 	if e := panelInputs.PressKey('#'); e != nil {
 		t.Fatal(e)
 	}
-	for i := 0; i < 4000 && out.Len() == 0; i++ {
+	for i := 0; i < 4000 && out.Len() < 2; i++ {
 		step()
 	}
-	if out.String() != "A" || !cpu.IFF1 {
+	if out.String() != "\nA" || !cpu.IFF1 {
 		t.Fatal("output not preemptible")
 	}
 	owned := cpu.DE()
@@ -153,7 +153,7 @@ func TestKeypadPool(t *testing.T) {
 	}
 	idle(0)
 	check(0, 0)
-	if out.String() != "AB\n"+strings.Repeat("C\n", 9) {
+	if out.String() != "\nAB\n$ "+strings.Repeat("\nC\n$ ", 9) {
 		t.Fatal(out.String())
 	}
 
@@ -173,14 +173,14 @@ func TestKeypadPool(t *testing.T) {
 	key('2', 1)
 	terminalDevice.QueueLine("Hello")
 	idle(1)
-	check(1, 0)
+	check(0, 0)
 	tick(0)
 	rows, _, _ := panelInputs.LCD.Snapshot()
-	if strings.TrimSpace(rows[3]) != "2" || out.String() != "Hello\n1\n" {
+	if strings.TrimSpace(rows[3]) != "2" || out.String() != "Hello\n$ \n1\n$ " {
 		t.Fatal(rows, out.String())
 	}
 	key('#', 0)
-	if out.String() != "Hello\n1\n2\n" {
+	if out.String() != "Hello\n$ \n1\n$ \n2\n$ " {
 		t.Fatal(out.String())
 	}
 	check(0, 0)

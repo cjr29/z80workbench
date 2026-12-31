@@ -164,6 +164,7 @@ func configureCPU() error {
 	interruptController = devices.NewInterruptController()
 	terminalDevice = devices.NewTerminalDevice()
 	panelInputs = &devices.PanelInputs{}
+	interruptController.RegisterWriteHandler(9, terminalDevice.Control)
 	interruptController.RegisterWriteHandler(lcdPort, panelInputs.LCD.Out)
 	cpu = z80.New(mem, interruptController)
 	// Mode 2 uses I as the high byte of the vector-table address.
