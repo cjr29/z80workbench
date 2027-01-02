@@ -603,7 +603,10 @@ END_COMMAND:
         CALL PRINT_LINE
         JR CLEAR_COMMAND
 PROCESS_TERMINAL_LINE:
-        ; Command dispatch belongs here. Text is EOS-terminated, already echoed.
+        ; Called in TASK0 after echo and LF. Keypad records never come here.
+        LD A,(INBUFFER_TERMINAL)
+        CP HASH
+        CALL Z,DISPATCH_COMMAND
 CLEAR_COMMAND:
         XOR A
         LD (TERM_LEN),A
@@ -854,3 +857,117 @@ RECORD_SIZE     EQU 1 + INBUFFER_TERMINAL_SIZE + 1
 STRING_HEAP:    DEFS RECORD_SIZE * IQSIZE
 
 INCLUDE "fifo_reentrant.asm"
+
+; Only the guest interprets command names. Add a token, a match and a
+; handler here to extend the monitor. Handlers RET to CLEAR_COMMAND.
+RTC_CONTROL EQU 10
+RTC_DATA    EQU 11
+RTC_WIDTH   EQU 19              ; YYYY-MM-DD HH:MM:SS
+
+DISPATCH_COMMAND:
+        LD DE,HELP_NAME
+        CALL MATCH_COMMAND
+        JR Z,SHOW_HELP
+        LD DE,TIME_NAME
+        CALL MATCH_COMMAND
+        JR Z,SHOW_TIME
+        LD DE,SET_NAME
+        CALL MATCH_COMMAND
+        JR Z,SET_TIME
+        LD IX,UNKNOWN_MSG
+        JP PRINT_LINE
+
+; Z means exact token match up to space or EOS. HL points at delimiter.
+MATCH_COMMAND:
+        LD HL,INBUFFER_TERMINAL+1
+MATCH_NEXT:
+        LD A,(DE)
+        OR A
+        JR Z,MATCH_END
+        CP (HL)
+        RET NZ
+        INC HL
+        INC DE
+        JR MATCH_NEXT
+MATCH_END:
+        LD A,(HL)
+        OR A
+        RET Z
+        CP SPACE
+        RET
+
+SHOW_HELP:
+        LD A,(HL)
+        OR A
+        JR NZ,BAD_SYNTAX
+        LD IX,HELP_MSG
+        JP PRINT_LINE
+
+SHOW_TIME:
+        LD A,(HL)
+        OR A
+        JR NZ,BAD_SYNTAX
+        LD A,1                  ; latch once, even across midnight
+        OUT (RTC_CONTROL),A
+        IN A,(RTC_CONTROL)
+        OR A
+        JR Z,CLOCK_UNSET
+        CP 1
+        JR NZ,CLOCK_ERROR
+        LD B,RTC_WIDTH
+READ_TIMESTAMP:
+        IN A,(RTC_DATA)
+        OUT (TERMINAL_PORT),A
+        DJNZ READ_TIMESTAMP
+        JP LINE_FEED
+
+SET_TIME:
+        LD A,(HL)
+        CP SPACE
+        JR NZ,BAD_SYNTAX
+        LD A,(TERM_LEN)
+        CP 9+RTC_WIDTH          ; '#SETTIME ' and exactly 19 bytes
+        JR NZ,BAD_SYNTAX
+        LD A,2                  ; stage without changing the live time
+        OUT (RTC_CONTROL),A
+        LD B,RTC_WIDTH
+WRITE_TIMESTAMP:
+        INC HL
+        LD A,(HL)
+        OUT (RTC_DATA),A
+        DJNZ WRITE_TIMESTAMP
+        LD A,3                  ; device validates before committing
+        OUT (RTC_CONTROL),A
+        IN A,(RTC_CONTROL)
+        CP 2
+        JR Z,BAD_SYNTAX
+        CP 3
+        JR Z,HOST_CLOCK
+        CP 1
+        JR NZ,CLOCK_ERROR
+        LD IX,SET_MSG
+        JP PRINT_LINE
+
+BAD_SYNTAX:
+        LD IX,SYNTAX_MSG
+        JP PRINT_LINE
+CLOCK_UNSET:
+        LD IX,UNSET_MSG
+        JP PRINT_LINE
+HOST_CLOCK:
+        LD IX,HOST_MSG
+        JP PRINT_LINE
+CLOCK_ERROR:
+        LD IX,ERROR_MSG
+        JP PRINT_LINE
+
+HELP_NAME:   DB "HELP",0
+TIME_NAME:   DB "TIME",0
+SET_NAME:    DB "SETTIME",0
+HELP_MSG:    DB "#HELP  #TIME  #SETTIME YYYY-MM-DD HH:MM:SS",0
+UNKNOWN_MSG: DB "Unknown command. Try #HELP",0
+SYNTAX_MSG:  DB "Invalid arguments or date/time. Try #HELP",0
+UNSET_MSG:   DB "Clock unset. Use #SETTIME",0
+HOST_MSG:    DB "Host clock is read-only",0
+ERROR_MSG:   DB "Clock error",0
+SET_MSG:     DB "Clock set",0

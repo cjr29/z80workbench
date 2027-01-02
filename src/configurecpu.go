@@ -8,6 +8,7 @@ import (
 	"github.com/ha1tch/zen80/memory"
 	"github.com/ha1tch/zen80/z80"
 
+	"github.com/cjr29/z80workbench/internal/rtc"
 	"github.com/cjr29/z80workbench/src/devices"
 )
 
@@ -164,6 +165,11 @@ func configureCPU() error {
 	interruptController = devices.NewInterruptController()
 	terminalDevice = devices.NewTerminalDevice()
 	panelInputs = &devices.PanelInputs{}
+	clock := &rtc.Device{Clock: rtc.Host{}}
+	for _, port := range []uint16{rtc.Control, rtc.Data} {
+		interruptController.RegisterReadHandler(port, clock.In)
+		interruptController.RegisterWriteHandler(port, clock.Out)
+	}
 	interruptController.RegisterWriteHandler(9, terminalDevice.Control)
 	interruptController.RegisterWriteHandler(lcdPort, panelInputs.LCD.Out)
 	cpu = z80.New(mem, interruptController)

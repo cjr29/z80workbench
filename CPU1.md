@@ -92,6 +92,7 @@ condition. The current guest ports do not provide arbitrary I²C transactions.
 | Timer | 0x00 | 0 | Simulated | Interval in 10 ms units |
 | QWERTY terminal | 0x02 | 1 | Simulated | One byte, clear when empty |
 | Terminal control | — | 9 | Simulated | OUT 0 legacy, 1 character RX, 3 pause RX interrupts |
+| Clock | — | 10, 11 | Virtual | Control/status and timestamp data |
 | Status LEDs × 8 | 0x04 | 2 | GPIO17, MCP INTA | Logical on bits, clear on successful read |
 | Switches × 8 | 0x06 | 3 | GPIO27, MCP INTB | Logical closed bits, clear on successful read |
 | Pushbutton | 0x08 | 4 | GPIO25 | Debounced level |

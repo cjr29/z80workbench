@@ -2,7 +2,10 @@
 // One loop owns all state. Poll receives monotonic milliseconds.
 package atom
 
-import "github.com/cjr29/z80workbench/internal/serialrx"
+import (
+	"github.com/cjr29/z80workbench/internal/rtc"
+	"github.com/cjr29/z80workbench/internal/serialrx"
+)
 
 const MaxLine = 80
 
@@ -12,6 +15,7 @@ type frame struct {
 }
 
 type Bus struct {
+	clock                      rtc.Device
 	rx                         serialrx.FIFO
 	TX                         func(byte)
 	LED                        byte
@@ -24,7 +28,11 @@ type Bus struct {
 	cr, discard                bool
 }
 
-func New(tx func(byte)) *Bus { return &Bus{TX: tx, interval: 50, next: 500} }
+func New(tx func(byte)) *Bus {
+	b := &Bus{TX: tx, interval: 50, next: 500}
+	b.clock.Clock = &rtc.Manual{Millis: func() int64 { return b.now }}
+	return b
+}
 
 func (b *Bus) Poll(ms int64, down bool) {
 	b.now = ms
@@ -122,6 +130,8 @@ func (b *Bus) GetInterruptVector() byte {
 func (b *Bus) GetMode0Instruction() []byte { return nil }
 func (b *Bus) In(port uint16) byte {
 	switch byte(port) {
+	case rtc.Control, rtc.Data:
+		return b.clock.In(port)
 	case 0:
 		b.tick = false
 		return b.interval
@@ -150,6 +160,8 @@ func (b *Bus) In(port uint16) byte {
 }
 func (b *Bus) Out(port uint16, v byte) {
 	switch byte(port) {
+	case rtc.Control, rtc.Data:
+		b.clock.Out(port, v)
 	case 0:
 		b.interval = v
 		b.next = b.now + int64(v)*10

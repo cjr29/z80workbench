@@ -5,6 +5,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestCharacterConsole(t *testing.T) {
@@ -126,5 +127,57 @@ func TestTickDuringBorrowedInput(t *testing.T) {
 	idle(1)
 	if leds.LogicalState() != 4 {
 		t.Fatal("missed rotation")
+	}
+}
+
+func TestHostClockAndKeypad(t *testing.T) {
+	oldL, oldS := leds, switches
+	defer func() { leds, switches = oldL, oldS }()
+	selectDevices("virtual")
+	if err := configureCPU(); err != nil {
+		t.Fatal(err)
+	}
+	timerServiceInstance.Stop()
+	image, err := os.ReadFile("../sampleZ80code/monitor.o")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mem.Load(0, image)
+	var out bytes.Buffer
+	terminalDevice.SetOutputHandler(func(c byte) { out.WriteByte(c) })
+	idle := func() {
+		for i := 0; i < 30000; i++ {
+			cpu.INT = interruptController.HasPendingInterrupt()
+			if cpu.Halted && !cpu.INT {
+				return
+			}
+			cpu.Step()
+		}
+		t.Fatal("monitor did not settle")
+	}
+	idle()
+	terminalDevice.QueueLine("#SETTIME 2027-01-01 21:30:00")
+	idle()
+	if !strings.HasSuffix(out.String(), "Host clock is read-only\n$ ") {
+		t.Fatal(out.String())
+	}
+	out.Reset()
+	const layout = "2006-01-02 15:04:05"
+	before := time.Now().Format(layout)
+	terminalDevice.QueueLine("#TIME")
+	idle()
+	after := time.Now().Format(layout)
+	if out.String() != "#TIME\n"+before+"\n$ " && out.String() != "#TIME\n"+after+"\n$ " {
+		t.Fatal(out.String())
+	}
+	for _, k := range []byte("7#") {
+		if err := panelInputs.PressKey(k); err != nil {
+			t.Fatal(err)
+		}
+		idle()
+	}
+	rows, guest, _ := panelInputs.LCD.Snapshot()
+	if !guest || strings.TrimSpace(rows[1]) != "7" || strings.TrimSpace(rows[2]) != "7" || !strings.HasSuffix(out.String(), "\n7\n$ ") {
+		t.Fatal(rows, out.String())
 	}
 }

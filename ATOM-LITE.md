@@ -1,6 +1,8 @@
 # ATOM Lite serial firmware
 
-Experimental, built and tested in simulation. Physical bring-up is pending.
+On January 1 the original C008 ESP32-PICO-D4 rev 1.1 passed serial echo,
+RGB and button tests on the previous main firmware. The new clock commands
+have been tested in simulation and still need a board check.
 Use the original **M5Stack ATOM Lite C008** (ESP32-PICO-D4, Xtensa LX6,
 4 MB flash). The S3 and C3 have different peripherals and pin maps.
 
@@ -20,14 +22,12 @@ Go includes that file only when all three build tags match. TinyGo supplies
 The regular builds still use `./src`. The [guest bus](internal/atom/bus.go)
 has no hardware imports, so `go test ./internal/atom -v` runs on a Mac.
 
-TinyGo 0.45.0 with Go 1.27.5 produced a 208,568-byte ESP32 image.
+TinyGo 0.45.0 with Go 1.27.5 produced a 231,704-byte ESP32 image.
 The esp32-mini32 target inherits esp32-coreboard-v2 and esp32, using
 the original Xtensa core and flash XIP. The image header selects DIO,
 80 MHz and a 2 MB flash setting within the module's 4 MB. Verify boot on
-the actual board. TinyGo reported 116,468 bytes flash sections and 76,500
-bytes static RAM including 64 KiB guest RAM. The linker leaves 120,096
-bytes of the 192 KiB main DRAM region for heap and task stacks before
-runtime allocation. This does not measure peak memory usage.
+the actual board. TinyGo reported 143,824 bytes flash sections and 77,036
+bytes static RAM including 64 KiB guest RAM. Runtime memory usage varies.
 
 ## First board check
 
@@ -39,6 +39,14 @@ runtime allocation. This does not measure peak memory usage.
 
    ```sh
    tinygo flash -target=esp32-mini32 -tags atomlite -port /dev/cu.YOUR_PORT .
+   ```
+
+   If TinyGo flashing fails, close Screen or Termius first. For the original
+   4 MB C008 only, replace the port below and use the slower fallback.
+
+   ```sh
+   tinygo build -target=esp32-mini32 -tags atomlite -o obj/z80workbench-atom-lite.bin .
+   esptool --chip esp32 --port /dev/cu.YOUR_PORT --baud 57600 --no-stub write-flash --no-compress --flash-size 4MB 0x1000 obj/z80workbench-atom-lite.bin
    ```
 
 3. In Termius on the Mac open that serial device at **115200, 8N1**,
@@ -53,6 +61,11 @@ runtime allocation. This does not measure peak memory usage.
    button. Expect one `Detected a button state change.` message, then
    release and press again. Check that terminal input and rotation continue.
 
+6. At the prompt enter `#HELP`, then `#TIME` (unset after boot).
+   Enter `#SETTIME 2028-02-28 23:59:58`, wait three seconds and try
+   `#TIME` again. Expect February 29. An invalid date must leave the
+   clock running. See the [clock protocol](README.md#monitor-commands-and-clock).
+
 ## What the guest sees
 
 Ports use the low address byte. Interrupt priority is timer, UART, button.
@@ -63,6 +76,7 @@ A wall-clock poll continues during HALT. The radio stays off.
 | 0 | 00 | 500 ms initially. OUT sets units of 10 ms, zero stops future ticks. IN reads interval and acknowledges. Late ticks coalesce. |
 | 1 | 02 | IN reads one byte. OUT sends serial text, expanding LF to CRLF. |
 | 9 | none | OUT 0 legacy, 1 character mode, 3 pause terminal interrupts. |
+| 10, 11 | none | RTC control/status and timestamp data. |
 | 2 | none | Active-low OUT, logical IN. Writes never create interrupts. |
 | 4 | 08 | Active-low GPIO39 with board pull-up. A 25 ms stable press requests service. IN reads current pressed level (1/0) and acknowledges. |
 | 3, 5–8 | none | No switches, LCD, keypad or external IRQs. Reads return zero and writes are ignored. |

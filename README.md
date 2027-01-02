@@ -134,7 +134,7 @@ empty. The supplied monitor selects character input. After `!!run`, press
 F2, look for `$ ` in the terminal output and type. The **guest** echoes
 each key. The desktop field holds a possible first `!` until the next key
 so that `!!` directives still work. The keypad has its own register.
-Use this branch's executable with its monitor. Older hosts lack port 9.
+Use this branch's executable with its monitor. Earlier hosts may lack terminal control or clock ports.
 
 | Directive | Action |
 |---|---|
@@ -164,6 +164,7 @@ The guest sees these ports in both modes. BCM numbers describe my panel.
 | Timer | 0x00 | 0 | Simulated | Interval in 10 ms units |
 | QWERTY terminal | 0x02 | 1 | Simulated | One byte, clear when empty |
 | Terminal control | — | 9 | Simulated | OUT 0 legacy, 1 character RX, 3 pause RX interrupts |
+| Clock | — | 10, 11 | Virtual | Control/status and timestamp data |
 | Status LEDs × 8 | 0x04 | 2 | GPIO17, MCP INTA | Logical on bits, clear on successful read |
 | Switches × 8 | 0x06 | 3 | GPIO27, MCP INTB | Logical closed bits, clear on successful read |
 | Pushbutton | 0x08 | 4 | GPIO25 | Debounced level |
@@ -210,8 +211,7 @@ an outstanding request. OUT 01 writes a terminal character.
    normal slice. No polling task or faster timer is needed.
 4. EDIT_CHAR echoes printable ASCII to port 1, handles BS and DEL and
    maintains an EOS-terminated line. CR, LF and CRLF produce one LF each.
-   Return runs PROCESS_TERMINAL_LINE and displays another prompt. That label
-   is the place to add commands. There is no command interpreter yet.
+   Return runs PROCESS_TERMINAL_LINE in TASK0, then displays a fresh prompt.
 
 The prompt occupies two columns. A hard line break precedes input byte 79
 without submitting the line. Backspacing across it redraws the prompt and
@@ -222,6 +222,51 @@ on invalid serial data or overrun. Under sustained overload it drops input
 through a delimiter with space for that cancellation. Pace large pastes.
 Guest notices redraw the prompt and unfinished text. Desktop diagnostics
 share the same output pane and can move the visible cursor.
+
+## Monitor commands and clock
+
+At the guest `$ ` prompt try these uppercase commands, one per line.
+
+```text
+#HELP
+#TIME
+#SETTIME 2027-01-01 21:30:00
+#TIME
+```
+
+On macOS, Linux (including CPU1) and Windows, #TIME displays the host's
+local calendar and #SETTIME reports a read-only clock. No host clock is
+changed. On the ATOM, #TIME initially reports an unset clock. Set it once
+per firmware boot. The date advances with elapsed monotonic milliseconds,
+independent of guest timer speed and HALT. A guest reset keeps the clock.
+Board reset or power loss clears it. Treat the entered time as local wall
+time with no automatic time-zone, daylight-saving or network adjustments.
+
+Use exactly one space after #SETTIME and the 19 characters shown.
+Valid years are 0001–9999 with Gregorian leap days and 24-hour time
+(00:00:00–23:59:59). Invalid input leaves the clock unchanged. Ordinary
+text remains echo-only. Keypad # still ends a keypad line. Desktop !! commands
+stay on the host.
+
+### How to extend the monitor
+
+Follow PROCESS_TERMINAL_LINE in [monitor.asm](sampleZ80code/monitor.asm).
+It checks the first character for #. MATCH_COMMAND compares one whole
+keyword and leaves HL at its delimiter. Add another keyword and handler
+in DISPATCH_COMMAND and update HELP_MSG. Return to CLEAR_COMMAND after
+printing. Interrupt handlers do not parse commands.
+
+The [clock device](internal/rtc/rtc.go) has no interrupt. One task owns a
+transaction. The port numbers below are decimal.
+
+- OUT 10,1 takes a snapshot. Read status with IN 10. On success read
+  exactly 19 ASCII bytes from IN 11. Extra reads return zero. The snapshot
+  stays fixed even if another second ticks while TASK0 is preempted.
+- OUT 10,2 starts a write. Send 19 bytes through OUT 11, then OUT 10,3
+  commits. IN 10 reports 0 unset, 1 OK, 2 invalid transaction or date,
+  3 read-only or 4 clock error (including rollover past year 9999).
+- The Clock interface separates the protocol from calendar storage. A
+  future DS3231 backend could supply Read and Set without changing the guest.
 
 ## Guest LCD and keypad
 
@@ -269,7 +314,7 @@ LEDs, completed lines wait until TASK0 next runs.
    and checks again. On empty, EI followed by HALT closes the wakeup gap.
 
 If all ten records are busy, the newest completed line is dropped.
-`KEYPAD_DROPS` counts drops modulo 256 at guest address 0872h in this
+`KEYPAD_DROPS` counts drops modulo 256 at guest address 087Ah in this
 build. Check [monitor.map](sampleZ80code/monitor.map) after reassembly.
 An in-progress line being printed counts as one busy record.
 
